@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateRoomDto } from "./dto/create-room.dto";
 import { UpdateRoomDto } from "./dto/update-room.dto";
+import { tr } from "../i18n/lang";
 
 @Injectable()
 export class RoomsService {
@@ -27,7 +28,7 @@ export class RoomsService {
 
   async update(tenantId: string, id: string, dto: UpdateRoomDto) {
     const room = await this.prisma.room.findFirst({ where: { id, tenantId } });
-    if (!room) throw new NotFoundException("Зал не найден");
+    if (!room) throw new NotFoundException(tr({ ru: "Зал не найден", ro: "Sala nu a fost găsită" }));
     return this.prisma.room.update({
       where: { id },
       data: dto,
@@ -36,7 +37,7 @@ export class RoomsService {
 
   async remove(tenantId: string, id: string) {
     const room = await this.prisma.room.findFirst({ where: { id, tenantId } });
-    if (!room) throw new NotFoundException("Зал не найден");
+    if (!room) throw new NotFoundException(tr({ ru: "Зал не найден", ro: "Sala nu a fost găsită" }));
     await this.prisma.room.delete({ where: { id } });
   }
 }

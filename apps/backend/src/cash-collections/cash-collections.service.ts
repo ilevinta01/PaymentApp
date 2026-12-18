@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from "@nestjs/comm
 import { PaymentMethod, Role } from "@oplata/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateCashCollectionDto } from "./dto/create-cash-collection.dto";
+import { tr } from "../i18n/lang";
 
 @Injectable()
 export class CashCollectionsService {
@@ -27,14 +28,14 @@ export class CashCollectionsService {
 
   async create(tenantId: string, collectedById: string, dto: CreateCashCollectionDto) {
     const teacher = await this.prisma.user.findFirst({ where: { id: dto.teacherId, tenantId } });
-    if (!teacher) throw new NotFoundException("Преподаватель не найден");
+    if (!teacher) throw new NotFoundException(tr({ ru: "Преподаватель не найден", ro: "Profesorul nu a fost găsit" }));
 
     const balance = await this.computeBalance(tenantId, dto.teacherId);
-    if (balance <= 0) throw new BadRequestException("У преподавателя нет накопленной наличности");
+    if (balance <= 0) throw new BadRequestException(tr({ ru: "У преподавателя нет накопленной наличности", ro: "Profesorul nu are numerar acumulat" }));
 
     const amount = dto.amount ?? balance;
     if (amount > balance) {
-      throw new BadRequestException("Сумма изъятия превышает текущий баланс преподавателя");
+      throw new BadRequestException(tr({ ru: "Сумма изъятия превышает текущий баланс преподавателя", ro: "Suma predată depășește soldul curent al profesorului" }));
     }
 
     const collection = await this.prisma.cashCollection.create({

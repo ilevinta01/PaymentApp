@@ -25,6 +25,10 @@ const ru = {
   botNote: "Токен вашего бота — родители получат автоматический чек с суммой и способом оплаты.",
   tokenPh: "123456:AAAA-ваш-токен-бота",
   tokenSaved: "Токен сохранён.",
+  botLangLabel: "Язык сообщений бота",
+  botLangNote: "На этом языке родители и сотрудники получают чеки и уведомления в Telegram.",
+  botLangRu: "Русский",
+  botLangRo: "Румынский",
   botOff: "Не подключена. Чтобы включить отправку чеков в Telegram, обратитесь к владельцу платформы.",
   lessonColorTitle: "Цвет индивидуальных занятий",
   lessonColorNote:
@@ -57,6 +61,10 @@ const ro: typeof ru = {
   botNote: "Tokenul botului dumneavoastră — părinții vor primi automat o chitanță cu suma și modalitatea de plată.",
   tokenPh: "123456:AAAA-tokenul-botului-dvs.",
   tokenSaved: "Tokenul a fost salvat.",
+  botLangLabel: "Limba mesajelor botului",
+  botLangNote: "În această limbă părinții și angajații primesc chitanțele și notificările în Telegram.",
+  botLangRu: "Rusă",
+  botLangRo: "Română",
   botOff: "Neconectat. Pentru a activa trimiterea chitanțelor în Telegram, adresați-vă proprietarului platformei.",
   lessonColorTitle: "Culoarea lecțiilor individuale",
   lessonColorNote:
@@ -229,6 +237,11 @@ export default function SettingsPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["tenant-settings"] }),
   });
 
+  const botLangMutation = useMutation({
+    mutationFn: (lang: "ru" | "ro") => updateTenantSettings({ botLanguage: lang }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["tenant-settings"] }),
+  });
+
   const lessonColorMutation = useMutation({
     mutationFn: () => updateTenantSettings({ individualLessonColor: lessonColor }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["tenant-settings"] }),
@@ -289,6 +302,20 @@ export default function SettingsPage() {
               </button>
             </form>
             {tokenMutation.isSuccess && <p className="text-sm text-emerald-600">{t.tokenSaved}</p>}
+            <div className="bg-white border border-slate-200 rounded-lg p-4 space-y-2">
+              <label className="block text-sm font-medium text-slate-700">{t.botLangLabel}</label>
+              <select
+                value={data?.botLanguage ?? "ru"}
+                onChange={(e) => botLangMutation.mutate(e.target.value as "ru" | "ro")}
+                disabled={botLangMutation.isPending}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2"
+              >
+                <option value="ru">{t.botLangRu}</option>
+                <option value="ro">{t.botLangRo}</option>
+              </select>
+              <p className="text-xs text-slate-500">{t.botLangNote}</p>
+              {botLangMutation.isSuccess && <p className="text-sm text-emerald-600">{t.saved}</p>}
+            </div>
           </>
         ) : (
           <p className="rounded-lg bg-slate-50 border border-slate-200 p-4 text-sm text-slate-500">

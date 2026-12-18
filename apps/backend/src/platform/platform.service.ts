@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { FEATURE_DEFINITIONS, Role, SubscriptionStatus } from "@oplata/shared";
 import { PrismaService } from "../prisma/prisma.service";
+import { tr } from "../i18n/lang";
 import { AuthService } from "../auth/auth.service";
 import { unusablePasswordHash } from "../auth/unusable-password";
 import { CreateTenantDto } from "./dto/create-tenant.dto";
@@ -94,7 +95,7 @@ export class PlatformService {
 
   async createTenant(dto: CreateTenantDto) {
     const existingUser = await this.prisma.user.findUnique({ where: { email: dto.superAdminEmail } });
-    if (existingUser) throw new ConflictException("Пользователь с таким email уже существует");
+    if (existingUser) throw new ConflictException(tr({ ru: "Пользователь с таким email уже существует", ro: "Există deja un utilizator cu această adresă de email" }));
 
     const passwordHash = await unusablePasswordHash();
     const now = new Date();
@@ -139,13 +140,13 @@ export class PlatformService {
       orderBy: { createdAt: "asc" },
       select: { id: true },
     });
-    if (!owner) throw new NotFoundException("Владелец центра не найден");
+    if (!owner) throw new NotFoundException(tr({ ru: "Владелец центра не найден", ro: "Proprietarul centrului nu a fost găsit" }));
     return { sent: await this.auth.sendAccessLink(owner.id, true) };
   }
 
   async updateSubscription(tenantId: string, dto: UpdateSubscriptionDto) {
     if (!dto.subscriptionStatus && !dto.subscriptionPaidUntil) {
-      throw new BadRequestException("Не указаны изменения подписки");
+      throw new BadRequestException(tr({ ru: "Не указаны изменения подписки", ro: "Nu au fost specificate modificările abonamentului" }));
     }
 
     return this.prisma.tenant.update({

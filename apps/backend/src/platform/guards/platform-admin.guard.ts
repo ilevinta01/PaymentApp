@@ -9,6 +9,7 @@ import {
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { clientIp } from "../../common/client-ip";
+import { tr } from "../../i18n/lang";
 
 const MAX_FAILURES = 5;
 const BLOCK_WINDOW_MS = 15 * 60 * 1000;
@@ -32,7 +33,10 @@ export class PlatformAdminGuard implements CanActivate {
     const current = this.failures.get(ip);
     if (current && current.count >= MAX_FAILURES) {
       throw new HttpException(
-        "Слишком много неверных попыток. Подождите 15 минут и повторите.",
+        tr({
+          ru: "Слишком много неверных попыток. Подождите 15 минут и повторите.",
+          ro: "Prea multe încercări greșite. Așteptați 15 minute și încercați din nou.",
+        }),
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
@@ -45,7 +49,7 @@ export class PlatformAdminGuard implements CanActivate {
 
     if (!valid) {
       this.failures.set(ip, { count: (current?.count ?? 0) + 1, since: current?.since ?? now });
-      throw new UnauthorizedException("Неверный ключ доступа платформы");
+      throw new UnauthorizedException(tr({ ru: "Неверный ключ доступа платформы", ro: "Cheie de acces la platformă incorectă" }));
     }
     this.failures.delete(ip);
     return true;

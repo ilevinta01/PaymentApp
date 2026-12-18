@@ -34,6 +34,8 @@ export interface TenantSettingsDto {
   logoUrl: string | null;
   individualLessonColor: string;
   retentionYears: number | null;
+  // Язык сообщений родителям и сотрудникам в Telegram.
+  botLanguage: "ru" | "ro";
 }
 
 // ACCEPTED — родитель принял политику конфиденциальности, PENDING — ещё не принял,

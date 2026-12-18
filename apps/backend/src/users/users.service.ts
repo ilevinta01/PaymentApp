@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { tr } from "../i18n/lang";
 import { AuthService } from "../auth/auth.service";
 import { unusablePasswordHash } from "../auth/unusable-password";
 import { CreateUserDto } from "./dto/create-user.dto";
@@ -56,7 +57,7 @@ export class UsersService {
 
   async create(tenantId: string, dto: CreateUserDto) {
     const existing = await this.prisma.user.findUnique({ where: { email: dto.email } });
-    if (existing) throw new ConflictException("Пользователь с таким email уже существует");
+    if (existing) throw new ConflictException(tr({ ru: "Пользователь с таким email уже существует", ro: "Există deja un utilizator cu această adresă de email" }));
 
     if (dto.groupIds?.length) {
       await this.assertGroupsBelongToTenant(tenantId, dto.groupIds);
@@ -84,14 +85,14 @@ export class UsersService {
   /** Повторно отправить сотруднику письмо: приглашение, если email не подтверждён, иначе ссылку для нового пароля. */
   async resendAccessLink(tenantId: string, userId: string) {
     const user = await this.prisma.user.findFirst({ where: { id: userId, tenantId } });
-    if (!user) throw new NotFoundException("Сотрудник не найден");
-    if (!user.isActive) throw new BadRequestException("Сотрудник деактивирован");
+    if (!user) throw new NotFoundException(tr({ ru: "Сотрудник не найден", ro: "Angajatul nu a fost găsit" }));
+    if (!user.isActive) throw new BadRequestException(tr({ ru: "Сотрудник деактивирован", ro: "Angajatul este dezactivat" }));
     return { sent: await this.auth.sendAccessLink(userId, true) };
   }
 
   async update(tenantId: string, userId: string, dto: UpdateUserDto) {
     const user = await this.prisma.user.findFirst({ where: { id: userId, tenantId } });
-    if (!user) throw new NotFoundException("Сотрудник не найден");
+    if (!user) throw new NotFoundException(tr({ ru: "Сотрудник не найден", ro: "Angajatul nu a fost găsit" }));
 
     if (dto.groupIds?.length) {
       await this.assertGroupsBelongToTenant(tenantId, dto.groupIds);
@@ -116,7 +117,7 @@ export class UsersService {
 
   async setActive(tenantId: string, userId: string, isActive: boolean) {
     const user = await this.prisma.user.findFirst({ where: { id: userId, tenantId } });
-    if (!user) throw new NotFoundException("Сотрудник не найден");
+    if (!user) throw new NotFoundException(tr({ ru: "Сотрудник не найден", ro: "Angajatul nu a fost găsit" }));
     const updated = await this.prisma.user.update({ where: { id: userId }, data: { isActive }, select: SAFE_SELECT });
     return mapUser(updated);
   }
@@ -124,7 +125,7 @@ export class UsersService {
   private async assertGroupsBelongToTenant(tenantId: string, groupIds: string[]) {
     const found = await this.prisma.group.findMany({ where: { id: { in: groupIds }, tenantId }, select: { id: true } });
     if (found.length !== groupIds.length) {
-      throw new BadRequestException("Некоторые группы не найдены");
+      throw new BadRequestException(tr({ ru: "Некоторые группы не найдены", ro: "Unele grupe nu au fost găsite" }));
     }
   }
 }

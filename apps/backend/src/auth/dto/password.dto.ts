@@ -1,8 +1,14 @@
 import { IsEmail, IsString, Matches, MaxLength, MinLength } from "class-validator";
+import { tr } from "../../i18n/lang";
 
 // Требования к новому паролю: минимум 8 символов, хотя бы одна буква и одна цифра.
-const PASSWORD_MESSAGE = "Пароль: минимум 8 символов, хотя бы одна буква и одна цифра";
-const TOO_LONG = "Пароль слишком длинный (максимум 72 символа)";
+const PASSWORD_MESSAGE = () =>
+  tr({
+    ru: "Пароль: минимум 8 символов, хотя бы одна буква и одна цифра",
+    ro: "Parola: minimum 8 caractere, cel puțin o literă și o cifră",
+  });
+const TOO_LONG = () =>
+  tr({ ru: "Пароль слишком длинный (максимум 72 символа)", ro: "Parola este prea lungă (maximum 72 de caractere)" });
 
 export class ForgotPasswordDto {
   @IsEmail()

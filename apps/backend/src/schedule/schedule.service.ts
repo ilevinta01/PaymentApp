@@ -3,6 +3,7 @@ import { JwtPayload, Role } from "@oplata/shared";
 import { minutesToTime } from "../groups/groups.service";
 import { mapLesson, WITH_DETAILS } from "../individual-lessons/individual-lessons.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { tr } from "../i18n/lang";
 
 export type ScheduleView = "day" | "week" | "month";
 export type ScheduleMode = "teacher" | "student" | "room";
@@ -46,7 +47,7 @@ function parseLocalDate(dateStr: string): Date {
 
 function resolveRange(view: ScheduleView, dateParam?: string): { rangeStart: Date; rangeEnd: Date } {
   const base = dateParam ? parseLocalDate(dateParam) : new Date();
-  if (Number.isNaN(base.getTime())) throw new BadRequestException("Некорректная дата");
+  if (Number.isNaN(base.getTime())) throw new BadRequestException(tr({ ru: "Некорректная дата", ro: "Dată incorectă" }));
 
   if (view === "day") {
     const rangeStart = startOfDay(base);
@@ -126,12 +127,12 @@ export class ScheduleService {
     const { rangeStart, rangeEnd } = resolveRange(view, dateParam);
 
     if (mode === "student") {
-      if (!targetIdParam) throw new BadRequestException("Не указан ученик");
+      if (!targetIdParam) throw new BadRequestException(tr({ ru: "Не указан ученик", ro: "Elevul nu este specificat" }));
       const student = await this.prisma.student.findFirst({
         where: { id: targetIdParam, tenantId },
         include: { group: { include: { scheduleSlots: { include: { room: { select: { name: true } } } } } } },
       });
-      if (!student) throw new NotFoundException("Ученик не найден");
+      if (!student) throw new NotFoundException(tr({ ru: "Ученик не найден", ro: "Elevul nu a fost găsit" }));
 
       const groupOccurrences = expandGroupOccurrences([student.group], rangeStart, rangeEnd);
 
@@ -148,9 +149,9 @@ export class ScheduleService {
     }
 
     if (mode === "room") {
-      if (!targetIdParam) throw new BadRequestException("Не указан зал");
+      if (!targetIdParam) throw new BadRequestException(tr({ ru: "Не указан зал", ro: "Sala nu este specificată" }));
       const room = await this.prisma.room.findFirst({ where: { id: targetIdParam, tenantId } });
-      if (!room) throw new NotFoundException("Зал не найден");
+      if (!room) throw new NotFoundException(tr({ ru: "Зал не найден", ro: "Sala nu a fost găsită" }));
 
       const groups = await this.prisma.group.findMany({
         where: { tenantId, scheduleSlots: { some: { roomId: targetIdParam } } },
@@ -177,7 +178,7 @@ export class ScheduleService {
     let teacherId = user.sub;
     if (user.role === Role.SUPER_ADMIN && targetIdParam) {
       const teacher = await this.prisma.user.findFirst({ where: { id: targetIdParam, tenantId, role: Role.TEACHER } });
-      if (!teacher) throw new NotFoundException("Преподаватель не найден");
+      if (!teacher) throw new NotFoundException(tr({ ru: "Преподаватель не найден", ro: "Profesorul nu a fost găsit" }));
       teacherId = targetIdParam;
     }
 

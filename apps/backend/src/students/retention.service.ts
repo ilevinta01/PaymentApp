@@ -2,6 +2,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import { Cron } from "@nestjs/schedule";
 import { PrismaService } from "../prisma/prisma.service";
 import { StudentsService } from "./students.service";
+import { runWithLang, langOf } from "../i18n/lang";
 
 // Автоматическое обезличивание по сроку хранения: если в центре включён срок (retentionYears),
 // каждую ночь обезличиваются ученики, по которым за этот срок не было ни оплат, ни занятий.
@@ -19,10 +20,11 @@ export class RetentionService {
   async runNightly() {
     const tenants = await this.prisma.tenantSettings.findMany({
       where: { retentionYears: { not: null } },
-      select: { tenantId: true, retentionYears: true },
+      select: { tenantId: true, retentionYears: true, botLanguage: true },
     });
-    for (const { tenantId, retentionYears } of tenants) {
-      const count = await this.anonymizeExpired(tenantId, retentionYears!);
+    for (const { tenantId, retentionYears, botLanguage } of tenants) {
+      // Метка обезличенного ученика пишется в БД на языке центра.
+      const count = await runWithLang(langOf({ botLanguage }), () => this.anonymizeExpired(tenantId, retentionYears!));
       if (count > 0) this.logger.log(`Обезличено учеников по сроку хранения: ${count}`);
     }
   }

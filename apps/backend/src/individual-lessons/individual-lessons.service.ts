@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { JwtPayload, PaymentMethod, Role } from "@oplata/shared";
+import { currentLocale, langOf, runWithLang, tr } from "../i18n/lang";
 import { PrismaService } from "../prisma/prisma.service";
 import { TelegramBotService } from "../telegram/telegram-bot.service";
 import { TelegramService } from "../telegram/telegram.service";
@@ -79,13 +80,16 @@ export function mapLesson(lesson: {
 }
 
 function formatDateTime(date: Date): string {
-  return date.toLocaleString("ru-RU", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Chisinau" });
+  return date.toLocaleString(currentLocale(), { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Chisinau" });
 }
 
-const METHOD_LABEL: Record<PaymentMethod, string> = {
-  [PaymentMethod.CASH]: "Наличные",
-  [PaymentMethod.CARD]: "Карта",
-};
+function methodLabel(method: PaymentMethod): string {
+  return method === PaymentMethod.CASH ? tr({ ru: "Наличные", ro: "Numerar" }) : tr({ ru: "Карта", ro: "Card" });
+}
+
+function balanceMethodLabel(): string {
+  return tr({ ru: "С баланса (аванс)", ro: "Din sold (avans)" });
+}
 
 @Injectable()
 export class IndividualLessonsService {
@@ -143,24 +147,27 @@ export class IndividualLessonsService {
 
   async create(tenantId: string, user: JwtPayload, dto: CreateIndividualLessonDto) {
     const teacherId = user.role === Role.TEACHER ? user.sub : dto.teacherId;
-    if (!teacherId) throw new BadRequestException("Не указан преподаватель");
+    if (!teacherId) throw new BadRequestException(tr({ ru: "Не указан преподаватель", ro: "Profesorul nu este specificat" }));
 
     const teacher = await this.prisma.user.findFirst({ where: { id: teacherId, tenantId, role: Role.TEACHER } });
-    if (!teacher) throw new NotFoundException("Преподаватель не найден");
+    if (!teacher) throw new NotFoundException(tr({ ru: "Преподаватель не найден", ro: "Profesorul nu a fost găsit" }));
     if (!teacher.individualLessonRate) {
-      throw new BadRequestException("У преподавателя не задана ставка за индивидуальное занятие");
+      throw new BadRequestException(tr({
+          ru: "У преподавателя не задана ставка за индивидуальное занятие",
+          ro: "Profesorul nu are stabilit tariful pentru lecția individuală",
+        }));
     }
 
     const uniqueStudentIds = Array.from(new Set(dto.studentIds));
     const students = await this.prisma.student.findMany({ where: { id: { in: uniqueStudentIds }, tenantId } });
     if (students.length !== uniqueStudentIds.length) {
-      throw new BadRequestException("Некоторые ученики не найдены");
+      throw new BadRequestException(tr({ ru: "Некоторые ученики не найдены", ro: "Unii elevi nu au fost găsiți" }));
     }
 
     const roomId = dto.roomId || undefined;
     if (roomId) {
       const room = await this.prisma.room.findFirst({ where: { id: roomId, tenantId } });
-      if (!room) throw new NotFoundException("Зал не найден");
+      if (!room) throw new NotFoundException(tr({ ru: "Зал не найден", ro: "Sala nu a fost găsită" }));
     }
 
     const studentConflicts = await this.findStudentGroupConflicts(
@@ -173,14 +180,21 @@ export class IndividualLessonsService {
       throw new ConflictException({
         statusCode: 409,
         requiresConfirmation: true,
-        message: `Пересечение с расписанием группы у ${studentConflicts.map((c) => `«${c.studentName}» (группа «${c.groupName}»)`).join(", ")}. Всё равно создать занятие?`,
+        message: tr({
+          ru: `Пересечение с расписанием группы у ${studentConflicts.map((c) => `«${c.studentName}» (группа «${c.groupName}»)`).join(", ")}. Всё равно создать занятие?`,
+          ro: `Suprapunere cu orarul grupei la ${studentConflicts.map((c) => `„${c.studentName}” (grupa „${c.groupName}”)`).join(", ")}. Doriți totuși să creați lecția?`,
+        }),
       });
     }
 
     const warnings = await this.assertNoConflict(tenantId, teacherId, new Date(dto.startAt), dto.durationMinutes, roomId);
     warnings.push(
       ...studentConflicts.map(
-        (c) => `У «${c.studentName}» это время пересекается с расписанием группы «${c.groupName}» — родитель уведомлён`,
+        (c) =>
+          tr({
+            ru: `У «${c.studentName}» это время пересекается с расписанием группы «${c.groupName}» — родитель уведомлён`,
+            ro: `Pentru „${c.studentName}” această oră se suprapune cu orarul grupei „${c.groupName}” — părintele a fost notificat`,
+          }),
       ),
     );
 
@@ -213,10 +227,10 @@ export class IndividualLessonsService {
 
   async update(tenantId: string, user: JwtPayload, lessonId: string, dto: UpdateIndividualLessonDto) {
     const lesson = await this.prisma.individualLesson.findFirst({ where: { id: lessonId, tenantId }, include: WITH_DETAILS });
-    if (!lesson) throw new NotFoundException("Занятие не найдено");
+    if (!lesson) throw new NotFoundException(tr({ ru: "Занятие не найдено", ro: "Lecția nu a fost găsită" }));
 
     if (user.role === Role.TEACHER && lesson.teacherId !== user.sub) {
-      throw new ForbiddenException("Это занятие ведёт другой преподаватель");
+      throw new ForbiddenException(tr({ ru: "Это занятие ведёт другой преподаватель", ro: "Această lecție este condusă de alt profesor" }));
     }
 
     const newStartAt = dto.startAt ? new Date(dto.startAt) : lesson.startAt;
@@ -225,7 +239,7 @@ export class IndividualLessonsService {
 
     if (newRoomId) {
       const room = await this.prisma.room.findFirst({ where: { id: newRoomId, tenantId } });
-      if (!room) throw new NotFoundException("Зал не найден");
+      if (!room) throw new NotFoundException(tr({ ru: "Зал не найден", ro: "Sala nu a fost găsită" }));
     }
 
     let warnings: string[] = [];
@@ -241,7 +255,10 @@ export class IndividualLessonsService {
         throw new ConflictException({
           statusCode: 409,
           requiresConfirmation: true,
-          message: `Пересечение с расписанием группы у ${studentConflicts.map((c) => `«${c.studentName}» (группа «${c.groupName}»)`).join(", ")}. Всё равно изменить занятие?`,
+          message: tr({
+            ru: `Пересечение с расписанием группы у ${studentConflicts.map((c) => `«${c.studentName}» (группа «${c.groupName}»)`).join(", ")}. Всё равно изменить занятие?`,
+            ro: `Suprapunere cu orarul grupei la ${studentConflicts.map((c) => `„${c.studentName}” (grupa „${c.groupName}”)`).join(", ")}. Doriți totuși să modificați lecția?`,
+          }),
         });
       }
     }
@@ -256,7 +273,11 @@ export class IndividualLessonsService {
       );
       warnings.push(
         ...studentConflicts.map(
-          (c) => `У «${c.studentName}» это время пересекается с расписанием группы «${c.groupName}» — родитель уведомлён`,
+          (c) =>
+            tr({
+              ru: `У «${c.studentName}» это время пересекается с расписанием группы «${c.groupName}» — родитель уведомлён`,
+              ro: `Pentru „${c.studentName}” această oră se suprapune cu orarul grupei „${c.groupName}” — părintele a fost notificat`,
+            }),
         ),
       );
     }
@@ -305,15 +326,18 @@ export class IndividualLessonsService {
 
   async remove(tenantId: string, user: JwtPayload, lessonId: string) {
     const lesson = await this.prisma.individualLesson.findFirst({ where: { id: lessonId, tenantId }, include: WITH_DETAILS });
-    if (!lesson) throw new NotFoundException("Занятие не найдено");
+    if (!lesson) throw new NotFoundException(tr({ ru: "Занятие не найдено", ro: "Lecția nu a fost găsită" }));
 
     if (user.role === Role.TEACHER && lesson.teacherId !== user.sub) {
-      throw new ForbiddenException("Это занятие ведёт другой преподаватель");
+      throw new ForbiddenException(tr({ ru: "Это занятие ведёт другой преподаватель", ro: "Această lecție este condusă de alt profesor" }));
     }
 
     if (lesson.participants.some((p) => p.isPaid)) {
       throw new BadRequestException(
-        "По этому занятию уже есть оплата — отменить его нельзя, чтобы не потерять финансовые записи.",
+        tr({
+          ru: "По этому занятию уже есть оплата — отменить его нельзя, чтобы не потерять финансовые записи.",
+          ro: "Pentru această lecție există deja o plată — nu o puteți anula, pentru a nu pierde înregistrările financiare.",
+        }),
       );
     }
 
@@ -347,10 +371,10 @@ export class IndividualLessonsService {
         individualLesson: { include: { teacher: { select: { fullName: true } } } },
       },
     });
-    if (!participant) throw new NotFoundException("Участник занятия не найден");
+    if (!participant) throw new NotFoundException(tr({ ru: "Участник занятия не найден", ro: "Participantul lecției nu a fost găsit" }));
 
     if (user.role === Role.TEACHER && participant.individualLesson.teacherId !== user.sub) {
-      throw new ForbiddenException("Это занятие ведёт другой преподаватель");
+      throw new ForbiddenException(tr({ ru: "Это занятие ведёт другой преподаватель", ro: "Această lecție este condusă de alt profesor" }));
     }
 
     const settings = await this.prisma.tenantSettings.findUnique({ where: { tenantId } });
@@ -358,16 +382,19 @@ export class IndividualLessonsService {
     if (dto.fromBalance) {
       const student = await this.prisma.student.findUnique({ where: { id: participant.studentId } });
       if (!student || Number(student.balance) < Number(participant.shareAmount)) {
-        throw new BadRequestException("На балансе ученика недостаточно средств");
+        throw new BadRequestException(tr({ ru: "На балансе ученика недостаточно средств", ro: "Soldul elevului este insuficient" }));
       }
     } else {
-      if (!dto.paymentMethod) throw new BadRequestException("Не указан способ оплаты");
+      if (!dto.paymentMethod) throw new BadRequestException(tr({ ru: "Не указан способ оплаты", ro: "Metoda de plată nu este specificată" }));
       if (dto.paymentMethod === PaymentMethod.CARD && !settings?.isCardEnabled) {
-        throw new ForbiddenException("Оплата картой не включена в настройках детского центра");
+        throw new ForbiddenException(tr({
+          ru: "Оплата картой не включена в настройках детского центра",
+          ro: "Plata cu cardul nu este activată în setările centrului pentru copii",
+        }));
       }
     }
 
-    const methodLabel = dto.fromBalance ? "С баланса (аванс)" : METHOD_LABEL[dto.paymentMethod!];
+    const requestMethodLabel = dto.fromBalance ? balanceMethodLabel() : methodLabel(dto.paymentMethod!);
 
     const [updated] = await this.prisma.$transaction([
       this.prisma.individualLessonParticipant.update({
@@ -389,7 +416,10 @@ export class IndividualLessonsService {
                 amount: -Number(participant.shareAmount),
                 kind: "INDIVIDUAL_CONSUMPTION",
                 createdById: user.sub,
-                note: `Индивидуальное занятие ${formatDateTime(participant.individualLesson.startAt)}`,
+                note: tr({
+                  ru: `Индивидуальное занятие ${formatDateTime(participant.individualLesson.startAt)}`,
+                  ro: `Lecție individuală ${formatDateTime(participant.individualLesson.startAt)}`,
+                }),
               },
             }),
           ]
@@ -405,21 +435,34 @@ export class IndividualLessonsService {
         studentNames: participant.student.fullName,
         lessonStartAt: participant.individualLesson.startAt,
         amount: participant.shareAmount,
-        details: `Способ: ${methodLabel}`,
+        details: tr({ ru: `Способ: ${requestMethodLabel}`, ro: `Metodă: ${requestMethodLabel}` }),
       },
     });
 
     if (settings?.isTelegramEnabled && settings.telegramBotToken && participant.student.parentTelegramChatId) {
       const collector = await this.prisma.user.findUnique({ where: { id: user.sub }, select: { fullName: true } });
-      const text = [
-        "Оплата индивидуального занятия получена",
-        `Ученик: ${participant.student.fullName}`,
-        `Преподаватель: ${participant.individualLesson.teacher.fullName}`,
-        `Дата занятия: ${formatDateTime(participant.individualLesson.startAt)}`,
-        `Сумма: ${participant.shareAmount}`,
-        `Способ: ${methodLabel}`,
-        `Оплату принял(а): ${collector?.fullName ?? "—"}`,
-      ].join("\n");
+      // Сообщение родителю — на языке центра, а не на языке того, кто нажал кнопку.
+      const text = runWithLang(langOf(settings), () => {
+        const label = dto.fromBalance ? balanceMethodLabel() : methodLabel(dto.paymentMethod!);
+        return [
+          tr({ ru: "Оплата индивидуального занятия получена", ro: "Plata lecției individuale a fost primită" }),
+          tr({ ru: `Ученик: ${participant.student.fullName}`, ro: `Elev: ${participant.student.fullName}` }),
+          tr({
+            ru: `Преподаватель: ${participant.individualLesson.teacher.fullName}`,
+            ro: `Profesor: ${participant.individualLesson.teacher.fullName}`,
+          }),
+          tr({
+            ru: `Дата занятия: ${formatDateTime(participant.individualLesson.startAt)}`,
+            ro: `Data lecției: ${formatDateTime(participant.individualLesson.startAt)}`,
+          }),
+          tr({ ru: `Сумма: ${participant.shareAmount}`, ro: `Suma: ${participant.shareAmount}` }),
+          tr({ ru: `Способ: ${label}`, ro: `Metodă: ${label}` }),
+          tr({
+            ru: `Оплату принял(а): ${collector?.fullName ?? "—"}`,
+            ro: `Plata a fost încasată de: ${collector?.fullName ?? "—"}`,
+          }),
+        ].join("\n");
+      });
       await this.telegramBot.sendToParent(
         tenantId,
         settings.telegramBotToken,
@@ -454,7 +497,12 @@ export class IndividualLessonsService {
     });
     const groupConflict = groupSlots.find((s) => s.startMinutes < endMinutes && startMinutes < s.endMinutes);
     if (groupConflict) {
-      throw new ConflictException(`Пересечение с расписанием группы «${groupConflict.group.name}»`);
+      throw new ConflictException(
+        tr({
+          ru: `Пересечение с расписанием группы «${groupConflict.group.name}»`,
+          ro: `Suprapunere cu orarul grupei „${groupConflict.group.name}”`,
+        }),
+      );
     }
 
     const dayStart = new Date(startAt);
@@ -478,7 +526,10 @@ export class IndividualLessonsService {
     });
     if (lessonConflict) {
       throw new ConflictException(
-        `Пересечение с другим индивидуальным занятием (${formatDateTime(lessonConflict.startAt)})`,
+        tr({
+          ru: `Пересечение с другим индивидуальным занятием (${formatDateTime(lessonConflict.startAt)})`,
+          ro: `Suprapunere cu altă lecție individuală (${formatDateTime(lessonConflict.startAt)})`,
+        }),
       );
     }
 
@@ -495,7 +546,10 @@ export class IndividualLessonsService {
     });
     const roomGroupConflict = roomGroupSlots.find((s) => s.startMinutes < endMinutes && startMinutes < s.endMinutes);
     if (roomGroupConflict) {
-      const message = `Зал «${room.name}» в это время занят группой «${roomGroupConflict.group.name}»`;
+      const message = tr({
+        ru: `Зал «${room.name}» в это время занят группой «${roomGroupConflict.group.name}»`,
+        ro: `Sala „${room.name}” este ocupată la această oră de grupa „${roomGroupConflict.group.name}”`,
+      });
       if (!room.allowDoubleBooking) throw new ConflictException(message);
       warnings.push(message);
     }
@@ -514,7 +568,10 @@ export class IndividualLessonsService {
       return l.startAt < newEnd && startAt < existingEnd;
     });
     if (roomLessonConflict) {
-      const message = `Зал «${room.name}» в это время занят индивидуальным занятием (${roomLessonConflict.teacher.fullName})`;
+      const message = tr({
+        ru: `Зал «${room.name}» в это время занят индивидуальным занятием (${roomLessonConflict.teacher.fullName})`,
+        ro: `Sala „${room.name}” este ocupată la această oră de o lecție individuală (${roomLessonConflict.teacher.fullName})`,
+      });
       if (!room.allowDoubleBooking) throw new ConflictException(message);
       warnings.push(message);
     }
@@ -568,50 +625,66 @@ export class IndividualLessonsService {
       );
       return;
     }
+    const botToken = settings.telegramBotToken;
 
-    const when = formatDateTime(lesson.startAt);
-    const studentNames = lesson.participants.map((p) => p.student.fullName).join(", ");
-    const teacherHeader = kind === "created" ? "Новое индивидуальное занятие" : "Изменено индивидуальное занятие";
-    const parentHeader =
-      kind === "created" ? "Назначено индивидуальное занятие" : "Изменено индивидуальное занятие";
+    // Сообщения уходят вне запроса пользователя — пишем их на языке центра.
+    await runWithLang(langOf(settings), async () => {
+      const when = formatDateTime(lesson.startAt);
+      const studentNames = lesson.participants.map((p) => p.student.fullName).join(", ");
+      const teacherHeader =
+        kind === "created"
+          ? tr({ ru: "Новое индивидуальное занятие", ro: "Lecție individuală nouă" })
+          : tr({ ru: "Изменено индивидуальное занятие", ro: "Lecția individuală a fost modificată" });
+      const parentHeader =
+        kind === "created"
+          ? tr({ ru: "Назначено индивидуальное занятие", ro: "A fost programată o lecție individuală" })
+          : tr({ ru: "Изменено индивидуальное занятие", ro: "Lecția individuală a fost modificată" });
 
-    const teacherFull = await this.prisma.user.findUnique({ where: { id: lesson.teacher.id } });
-    if (teacherFull?.telegramChatId) {
-      const text = [
-        teacherHeader,
-        `Дата и время: ${when}`,
-        `Длительность: ${lesson.durationMinutes} мин`,
-        `Ученики: ${studentNames}`,
-        `Сумма занятия: ${lesson.totalPrice}`,
-      ].join("\n");
-      await this.telegram.sendMessage(settings.telegramBotToken, teacherFull.telegramChatId, text);
-    } else {
-      this.logger.warn(`У преподавателя ${lesson.teacher.fullName} не указан telegramChatId — уведомление не отправлено`);
-    }
-
-    const students = await this.prisma.student.findMany({
-      where: { id: { in: lesson.participants.map((p) => p.student.id) } },
-    });
-    for (const participant of lesson.participants) {
-      const student = students.find((s) => s.id === participant.student.id);
-      if (!student?.parentTelegramChatId) {
-        this.logger.warn(
-          `У ученика ${participant.student.fullName} не указан parentTelegramChatId — уведомление родителю не отправлено`,
-        );
-        continue;
+      const teacherFull = await this.prisma.user.findUnique({ where: { id: lesson.teacher.id } });
+      if (teacherFull?.telegramChatId) {
+        const text = [
+          teacherHeader,
+          tr({ ru: `Дата и время: ${when}`, ro: `Data și ora: ${when}` }),
+          tr({ ru: `Длительность: ${lesson.durationMinutes} мин`, ro: `Durata: ${lesson.durationMinutes} min` }),
+          tr({ ru: `Ученики: ${studentNames}`, ro: `Elevi: ${studentNames}` }),
+          tr({ ru: `Сумма занятия: ${lesson.totalPrice}`, ro: `Suma lecției: ${lesson.totalPrice}` }),
+        ].join("\n");
+        await this.telegram.sendMessage(botToken, teacherFull.telegramChatId, text);
+      } else {
+        this.logger.warn(`У преподавателя ${lesson.teacher.fullName} не указан telegramChatId — уведомление не отправлено`);
       }
-      const conflict = studentConflicts.find((c) => c.studentId === student.id);
-      const text = [
-        parentHeader,
-        `Ученик: ${student.fullName}`,
-        `Преподаватель: ${lesson.teacher.fullName}`,
-        `Дата и время: ${when}`,
-        `Длительность: ${lesson.durationMinutes} мин`,
-        `Ваша часть оплаты: ${participant.shareAmount}`,
-        ...(conflict ? [`⚠ Внимание: это время пересекается с занятием группы «${conflict.groupName}»`] : []),
-      ].join("\n");
-      await this.telegramBot.sendToParent(tenantId, settings.telegramBotToken, student.parentTelegramChatId, text);
-    }
+
+      const students = await this.prisma.student.findMany({
+        where: { id: { in: lesson.participants.map((p) => p.student.id) } },
+      });
+      for (const participant of lesson.participants) {
+        const student = students.find((s) => s.id === participant.student.id);
+        if (!student?.parentTelegramChatId) {
+          this.logger.warn(
+            `У ученика ${participant.student.fullName} не указан parentTelegramChatId — уведомление родителю не отправлено`,
+          );
+          continue;
+        }
+        const conflict = studentConflicts.find((c) => c.studentId === student.id);
+        const text = [
+          parentHeader,
+          tr({ ru: `Ученик: ${student.fullName}`, ro: `Elev: ${student.fullName}` }),
+          tr({ ru: `Преподаватель: ${lesson.teacher.fullName}`, ro: `Profesor: ${lesson.teacher.fullName}` }),
+          tr({ ru: `Дата и время: ${when}`, ro: `Data și ora: ${when}` }),
+          tr({ ru: `Длительность: ${lesson.durationMinutes} мин`, ro: `Durata: ${lesson.durationMinutes} min` }),
+          tr({ ru: `Ваша часть оплаты: ${participant.shareAmount}`, ro: `Partea dumneavoastră de plată: ${participant.shareAmount}` }),
+          ...(conflict
+            ? [
+                tr({
+                  ru: `⚠ Внимание: это время пересекается с занятием группы «${conflict.groupName}»`,
+                  ro: `⚠ Atenție: această oră se suprapune cu lecția grupei „${conflict.groupName}”`,
+                }),
+              ]
+            : []),
+        ].join("\n");
+        await this.telegramBot.sendToParent(tenantId, botToken, student.parentTelegramChatId, text);
+      }
+    });
   }
 
   // Кто отменил — тому уведомление НЕ шлём, а другой стороне (преподаватель↔админ) — шлём:
@@ -630,50 +703,57 @@ export class IndividualLessonsService {
   ) {
     const settings = await this.prisma.tenantSettings.findUnique({ where: { tenantId } });
     if (!settings?.isTelegramEnabled || !settings.telegramBotToken) return;
+    const botToken = settings.telegramBotToken;
 
-    const when = formatDateTime(lesson.startAt);
-    const studentNames = lesson.participants.map((p) => p.student.fullName).join(", ");
+    // Сообщения уходят вне запроса пользователя — пишем их на языке центра.
+    await runWithLang(langOf(settings), async () => {
+      const when = formatDateTime(lesson.startAt);
+      const studentNames = lesson.participants.map((p) => p.student.fullName).join(", ");
 
-    if (cancelledByRole === Role.SUPER_ADMIN) {
-      const teacherFull = await this.prisma.user.findUnique({ where: { id: lesson.teacherId } });
-      if (teacherFull?.telegramChatId) {
-        const text = [
-          "Индивидуальное занятие отменено администратором",
-          `Дата и время: ${when}`,
-          `Длительность: ${lesson.durationMinutes} мин`,
-          `Ученики: ${studentNames}`,
-        ].join("\n");
-        await this.telegram.sendMessage(settings.telegramBotToken, teacherFull.telegramChatId, text);
+      if (cancelledByRole === Role.SUPER_ADMIN) {
+        const teacherFull = await this.prisma.user.findUnique({ where: { id: lesson.teacherId } });
+        if (teacherFull?.telegramChatId) {
+          const text = [
+            tr({
+              ru: "Индивидуальное занятие отменено администратором",
+              ro: "Lecția individuală a fost anulată de administrator",
+            }),
+            tr({ ru: `Дата и время: ${when}`, ro: `Data și ora: ${when}` }),
+            tr({ ru: `Длительность: ${lesson.durationMinutes} мин`, ro: `Durata: ${lesson.durationMinutes} min` }),
+            tr({ ru: `Ученики: ${studentNames}`, ro: `Elevi: ${studentNames}` }),
+          ].join("\n");
+          await this.telegram.sendMessage(botToken, teacherFull.telegramChatId, text);
+        }
+      } else {
+        const admins = await this.prisma.user.findMany({
+          where: { tenantId, role: Role.SUPER_ADMIN, telegramChatId: { not: null } },
+        });
+        for (const admin of admins) {
+          const text = [
+            tr({ ru: "Преподаватель отменил индивидуальное занятие", ro: "Profesorul a anulat lecția individuală" }),
+            tr({ ru: `Преподаватель: ${lesson.teacher.fullName}`, ro: `Profesor: ${lesson.teacher.fullName}` }),
+            tr({ ru: `Дата и время: ${when}`, ro: `Data și ora: ${when}` }),
+            tr({ ru: `Длительность: ${lesson.durationMinutes} мин`, ro: `Durata: ${lesson.durationMinutes} min` }),
+            tr({ ru: `Ученики: ${studentNames}`, ro: `Elevi: ${studentNames}` }),
+          ].join("\n");
+          await this.telegram.sendMessage(botToken, admin.telegramChatId!, text);
+        }
       }
-    } else {
-      const admins = await this.prisma.user.findMany({
-        where: { tenantId, role: Role.SUPER_ADMIN, telegramChatId: { not: null } },
+
+      const students = await this.prisma.student.findMany({
+        where: { id: { in: lesson.participants.map((p) => p.student.id) } },
       });
-      for (const admin of admins) {
+      for (const participant of lesson.participants) {
+        const student = students.find((s) => s.id === participant.student.id);
+        if (!student?.parentTelegramChatId) continue;
         const text = [
-          "Преподаватель отменил индивидуальное занятие",
-          `Преподаватель: ${lesson.teacher.fullName}`,
-          `Дата и время: ${when}`,
-          `Длительность: ${lesson.durationMinutes} мин`,
-          `Ученики: ${studentNames}`,
+          tr({ ru: "Индивидуальное занятие отменено", ro: "Lecția individuală a fost anulată" }),
+          tr({ ru: `Ученик: ${student.fullName}`, ro: `Elev: ${student.fullName}` }),
+          tr({ ru: `Преподаватель: ${lesson.teacher.fullName}`, ro: `Profesor: ${lesson.teacher.fullName}` }),
+          tr({ ru: `Дата и время: ${when}`, ro: `Data și ora: ${when}` }),
         ].join("\n");
-        await this.telegram.sendMessage(settings.telegramBotToken, admin.telegramChatId!, text);
+        await this.telegramBot.sendToParent(tenantId, botToken, student.parentTelegramChatId, text);
       }
-    }
-
-    const students = await this.prisma.student.findMany({
-      where: { id: { in: lesson.participants.map((p) => p.student.id) } },
     });
-    for (const participant of lesson.participants) {
-      const student = students.find((s) => s.id === participant.student.id);
-      if (!student?.parentTelegramChatId) continue;
-      const text = [
-        "Индивидуальное занятие отменено",
-        `Ученик: ${student.fullName}`,
-        `Преподаватель: ${lesson.teacher.fullName}`,
-        `Дата и время: ${when}`,
-      ].join("\n");
-      await this.telegramBot.sendToParent(tenantId, settings.telegramBotToken, student.parentTelegramChatId, text);
-    }
   }
 }

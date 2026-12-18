@@ -30,6 +30,7 @@ export class TenantSettingsService {
         logoUrl: null,
         individualLessonColor: "#f59e0b",
         retentionYears: null,
+        botLanguage: "ru",
       }
     );
   }

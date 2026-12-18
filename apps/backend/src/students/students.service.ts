@@ -7,15 +7,14 @@ import { CreateStudentDto } from "./dto/create-student.dto";
 import { DepositBalanceDto } from "./dto/deposit-balance.dto";
 import { UpdateStudentDto } from "./dto/update-student.dto";
 import { UpdateStudentStatusDto } from "./dto/update-student-status.dto";
+import { tr, runWithLang, langOf } from "../i18n/lang";
 
 const WITH_GROUP = {
   group: { select: { id: true, name: true, monthlyPrice: true } },
 } as const;
 
-const METHOD_LABEL: Record<PaymentMethod, string> = {
-  [PaymentMethod.CASH]: "Наличные",
-  [PaymentMethod.CARD]: "Карта",
-};
+const methodLabel = (method: PaymentMethod): string =>
+  method === PaymentMethod.CASH ? tr({ ru: "Наличные", ro: "Numerar" }) : tr({ ru: "Карта", ro: "Card" });
 
 @Injectable()
 export class StudentsService {
@@ -54,7 +53,7 @@ export class StudentsService {
       },
       include: WITH_GROUP,
     });
-    if (!student) throw new NotFoundException("Ученик не найден");
+    if (!student) throw new NotFoundException(tr({ ru: "Ученик не найден", ro: "Elevul nu a fost găsit" }));
 
     const [withStatus] = await this.withPaidStatus(tenantId, [student]);
     return withStatus;
@@ -78,11 +77,11 @@ export class StudentsService {
 
   async update(tenantId: string, id: string, dto: UpdateStudentDto) {
     const student = await this.prisma.student.findFirst({ where: { id, tenantId } });
-    if (!student) throw new NotFoundException("Ученик не найден");
+    if (!student) throw new NotFoundException(tr({ ru: "Ученик не найден", ro: "Elevul nu a fost găsit" }));
 
     if (dto.groupId !== undefined) {
       const targetGroup = await this.prisma.group.findFirst({ where: { id: dto.groupId, tenantId } });
-      if (!targetGroup) throw new NotFoundException("Группа не найдена");
+      if (!targetGroup) throw new NotFoundException(tr({ ru: "Группа не найдена", ro: "Grupa nu a fost găsită" }));
     }
 
     return this.prisma.student.update({
@@ -104,7 +103,7 @@ export class StudentsService {
 
   async updateStatus(tenantId: string, id: string, dto: UpdateStudentStatusDto) {
     const student = await this.prisma.student.findFirst({ where: { id, tenantId } });
-    if (!student) throw new NotFoundException("Ученик не найден");
+    if (!student) throw new NotFoundException(tr({ ru: "Ученик не найден", ro: "Elevul nu a fost găsit" }));
 
     return this.prisma.student.update({
       where: { id },
@@ -120,10 +119,10 @@ export class StudentsService {
       where: { id, tenantId },
       include: { _count: { select: { payments: true, individualLessonShares: true } } },
     });
-    if (!student) throw new NotFoundException("Ученик не найден");
+    if (!student) throw new NotFoundException(tr({ ru: "Ученик не найден", ro: "Elevul nu a fost găsit" }));
     if (student._count.payments > 0 || student._count.individualLessonShares > 0) {
       throw new BadRequestException(
-        "У ученика есть история оплат — удалить его нельзя, чтобы не потерять финансовые записи. Нажмите «Анонимизировать ученика»: личные данные будут стёрты, а платежи останутся в отчётах без привязки к человеку.",
+        tr({ ru: "У ученика есть история оплат — удалить его нельзя, чтобы не потерять финансовые записи. Нажмите «Анонимизировать ученика»: личные данные будут стёрты, а платежи останутся в отчётах без привязки к человеку.", ro: "Elevul are un istoric de plăți — nu poate fi șters, pentru a nu pierde înregistrările financiare. Apăsați „Anonimizează elevul”: datele personale vor fi șterse, iar plățile vor rămâne în rapoarte fără legătură cu persoana." }),
       );
     }
     await this.prisma.student.delete({ where: { id } });
@@ -135,10 +134,13 @@ export class StudentsService {
   // Действие необратимо. actorId пуст, если обезличивание сделано автоматически по сроку хранения.
   async anonymize(tenantId: string, studentId: string, actorId: string | null, reason: "MANUAL" | "RETENTION") {
     const student = await this.prisma.student.findFirst({ where: { id: studentId, tenantId } });
-    if (!student) throw new NotFoundException("Ученик не найден");
-    if (student.anonymizedAt) throw new BadRequestException("Данные этого ученика уже обезличены");
+    if (!student) throw new NotFoundException(tr({ ru: "Ученик не найден", ro: "Elevul nu a fost găsit" }));
+    if (student.anonymizedAt) throw new BadRequestException(tr({ ru: "Данные этого ученика уже обезличены", ro: "Datele acestui elev sunt deja anonimizate" }));
 
-    const label = `Ученик №${student.id.slice(0, 4).toUpperCase()} (обезличен)`;
+    const label = tr({
+      ru: `Ученик №${student.id.slice(0, 4).toUpperCase()} (обезличен)`,
+      ro: `Elev nr. ${student.id.slice(0, 4).toUpperCase()} (anonimizat)`,
+    });
     const oldName = student.fullName;
     const chatId = student.parentTelegramChatId;
 
@@ -195,12 +197,12 @@ export class StudentsService {
   // действие (оплата за месяц/индивидуальное занятие с выбором способа "с баланса").
   async depositBalance(tenantId: string, user: JwtPayload, studentId: string, dto: DepositBalanceDto) {
     const student = await this.prisma.student.findFirst({ where: { id: studentId, tenantId } });
-    if (!student) throw new NotFoundException("Ученик не найден");
+    if (!student) throw new NotFoundException(tr({ ru: "Ученик не найден", ro: "Elevul nu a fost găsit" }));
 
     const settings = await this.prisma.tenantSettings.findUnique({ where: { tenantId } });
 
     if (dto.paymentMethod === "CARD" && !settings?.isCardEnabled) {
-      throw new ForbiddenException("Оплата картой не включена в настройках детского центра");
+      throw new ForbiddenException(tr({ ru: "Оплата картой не включена в настройках детского центра", ro: "Plata cu cardul nu este activată în setările centrului" }));
     }
 
     const [, updated] = await this.prisma.$transaction([
@@ -224,14 +226,17 @@ export class StudentsService {
 
     if (settings?.isTelegramEnabled && settings.telegramBotToken && student.parentTelegramChatId) {
       const collector = await this.prisma.user.findUnique({ where: { id: user.sub }, select: { fullName: true } });
-      const text = [
-        "Пополнение баланса (аванс)",
-        `Ученик: ${student.fullName}`,
-        `Сумма: ${dto.amount}`,
-        `Способ: ${METHOD_LABEL[dto.paymentMethod]}`,
-        `Новый баланс: ${updated.balance}`,
-        `Принял(а): ${collector?.fullName ?? "—"}`,
-      ].join("\n");
+      // Сообщение родителю уходит на языке центра, а не того, кто нажал кнопку.
+      const text = runWithLang(langOf(settings), () =>
+        [
+          tr({ ru: "Пополнение баланса (аванс)", ro: "Alimentarea soldului (avans)" }),
+          tr({ ru: `Ученик: ${student.fullName}`, ro: `Elev: ${student.fullName}` }),
+          tr({ ru: `Сумма: ${dto.amount}`, ro: `Suma: ${dto.amount}` }),
+          tr({ ru: `Способ: ${methodLabel(dto.paymentMethod)}`, ro: `Metodă: ${methodLabel(dto.paymentMethod)}` }),
+          tr({ ru: `Новый баланс: ${updated.balance}`, ro: `Sold nou: ${updated.balance}` }),
+          tr({ ru: `Принял(а): ${collector?.fullName ?? "—"}`, ro: `Încasat de: ${collector?.fullName ?? "—"}` }),
+        ].join("\n"),
+      );
       await this.telegramBot.sendToParent(tenantId, settings.telegramBotToken, student.parentTelegramChatId, text);
     }
 

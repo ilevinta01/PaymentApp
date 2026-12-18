@@ -5,6 +5,7 @@ import { CreateGroupDto } from "./dto/create-group.dto";
 import { CreateScheduleSlotDto } from "./dto/create-schedule-slot.dto";
 import { SetGroupTeachersDto } from "./dto/set-group-teachers.dto";
 import { UpdateScheduleSlotDto } from "./dto/update-schedule-slot.dto";
+import { tr } from "../i18n/lang";
 
 export function timeToMinutes(time: string): number {
   const [h, m] = time.split(":").map(Number);
@@ -73,7 +74,7 @@ export class GroupsService {
 
   async update(tenantId: string, id: string, dto: Partial<CreateGroupDto>) {
     const group = await this.prisma.group.findFirst({ where: { id, tenantId } });
-    if (!group) throw new NotFoundException("Группа не найдена");
+    if (!group) throw new NotFoundException(tr({ ru: "Группа не найдена", ro: "Grupa nu a fost găsită" }));
     return this.prisma.group.update({ where: { id }, data: dto });
   }
 
@@ -82,10 +83,10 @@ export class GroupsService {
       where: { id, tenantId },
       include: { _count: { select: { students: true } } },
     });
-    if (!group) throw new NotFoundException("Группа не найдена");
+    if (!group) throw new NotFoundException(tr({ ru: "Группа не найдена", ro: "Grupa nu a fost găsită" }));
     if (group._count.students > 0) {
       throw new BadRequestException(
-        "Сначала переведите или удалите всех учеников этой группы — только потом её можно удалить",
+        tr({ ru: "Сначала переведите или удалите всех учеников этой группы — только потом её можно удалить", ro: "Mai întâi transferați sau ștergeți toți elevii din această grupă — abia apoi grupa poate fi ștearsă" }),
       );
     }
     await this.prisma.group.delete({ where: { id } });
@@ -94,7 +95,7 @@ export class GroupsService {
 
   async setTeachers(tenantId: string, groupId: string, dto: SetGroupTeachersDto) {
     const group = await this.prisma.group.findFirst({ where: { id: groupId, tenantId } });
-    if (!group) throw new NotFoundException("Группа не найдена");
+    if (!group) throw new NotFoundException(tr({ ru: "Группа не найдена", ro: "Grupa nu a fost găsită" }));
 
     if (dto.teacherIds.length > 0) {
       const found = await this.prisma.user.findMany({
@@ -102,7 +103,7 @@ export class GroupsService {
         select: { id: true },
       });
       if (found.length !== dto.teacherIds.length) {
-        throw new BadRequestException("Некоторые преподаватели не найдены");
+        throw new BadRequestException(tr({ ru: "Некоторые преподаватели не найдены", ro: "Unii profesori nu au fost găsiți" }));
       }
     }
 
@@ -117,18 +118,18 @@ export class GroupsService {
     if (roomId === undefined) return undefined;
     if (!roomId) return null;
     const room = await this.prisma.room.findFirst({ where: { id: roomId, tenantId } });
-    if (!room) throw new NotFoundException("Зал не найден");
+    if (!room) throw new NotFoundException(tr({ ru: "Зал не найден", ro: "Sala nu a fost găsită" }));
     return roomId;
   }
 
   async addScheduleSlot(tenantId: string, groupId: string, dto: CreateScheduleSlotDto) {
     const group = await this.prisma.group.findFirst({ where: { id: groupId, tenantId } });
-    if (!group) throw new NotFoundException("Группа не найдена");
+    if (!group) throw new NotFoundException(tr({ ru: "Группа не найдена", ro: "Grupa nu a fost găsită" }));
 
     const startMinutes = timeToMinutes(dto.startTime);
     const endMinutes = timeToMinutes(dto.endTime);
     if (endMinutes <= startMinutes) {
-      throw new BadRequestException("Время окончания должно быть позже времени начала");
+      throw new BadRequestException(tr({ ru: "Время окончания должно быть позже времени начала", ro: "Ora de încheiere trebuie să fie după ora de începere" }));
     }
 
     const roomId = await this.resolveRoomId(tenantId, dto.roomId);
@@ -142,12 +143,12 @@ export class GroupsService {
 
   async updateScheduleSlot(tenantId: string, slotId: string, dto: UpdateScheduleSlotDto) {
     const slot = await this.prisma.groupScheduleSlot.findFirst({ where: { id: slotId, group: { tenantId } } });
-    if (!slot) throw new NotFoundException("Слот расписания не найден");
+    if (!slot) throw new NotFoundException(tr({ ru: "Слот расписания не найден", ro: "Intervalul din orar nu a fost găsit" }));
 
     const startMinutes = timeToMinutes(dto.startTime);
     const endMinutes = timeToMinutes(dto.endTime);
     if (endMinutes <= startMinutes) {
-      throw new BadRequestException("Время окончания должно быть позже времени начала");
+      throw new BadRequestException(tr({ ru: "Время окончания должно быть позже времени начала", ro: "Ora de încheiere trebuie să fie după ora de începere" }));
     }
 
     const roomId = await this.resolveRoomId(tenantId, dto.roomId);
@@ -164,7 +165,7 @@ export class GroupsService {
     const slot = await this.prisma.groupScheduleSlot.findFirst({
       where: { id: slotId, group: { tenantId } },
     });
-    if (!slot) throw new NotFoundException("Слот расписания не найден");
+    if (!slot) throw new NotFoundException(tr({ ru: "Слот расписания не найден", ro: "Intervalul din orar nu a fost găsit" }));
     await this.prisma.groupScheduleSlot.delete({ where: { id: slotId } });
     return { success: true };
   }

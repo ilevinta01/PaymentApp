@@ -4,8 +4,14 @@ import { PaymentMethod } from "@oplata/shared";
 import { getCurrentPeriodMonth } from "../common/period";
 import { DebtorsService } from "../debtors/debtors.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { tr, currentLocale } from "../i18n/lang";
 
-const METHOD_LABEL: Record<string, string> = { CASH: "Наличные", CARD: "Карта" };
+const methodLabel = (method: string): string | undefined =>
+  method === "CASH"
+    ? tr({ ru: "Наличные", ro: "Numerar" })
+    : method === "CARD"
+      ? tr({ ru: "Карта", ro: "Card" })
+      : undefined;
 
 function periodMonthRange(month: string): { start: Date; end: Date } {
   const [year, mon] = month.split("-").map(Number);
@@ -161,19 +167,19 @@ export class ReportsService {
     const usedNames = new Set<string>();
 
     for (const group of filtered.length > 0 ? filtered : [null]) {
-      let sheetName = group ? group.groupName.slice(0, 28) : "Отчёт";
+      let sheetName = group ? group.groupName.slice(0, 28) : tr({ ru: "Отчёт", ro: "Raport" });
       let suffix = 2;
       while (usedNames.has(sheetName)) {
-        sheetName = `${(group?.groupName ?? "Отчёт").slice(0, 25)} (${suffix++})`;
+        sheetName = `${(group?.groupName ?? tr({ ru: "Отчёт", ro: "Raport" })).slice(0, 25)} (${suffix++})`;
       }
       usedNames.add(sheetName);
 
       const sheet = workbook.addWorksheet(sheetName);
       sheet.columns = [
-        { header: "Ученик", key: "studentName", width: 28 },
-        { header: "Сумма", key: "amount", width: 14 },
-        { header: "Способ", key: "paymentMethod", width: 12 },
-        { header: "Дата", key: "dateTime", width: 20 },
+        { header: tr({ ru: "Ученик", ro: "Elev" }), key: "studentName", width: 28 },
+        { header: tr({ ru: "Сумма", ro: "Suma" }), key: "amount", width: 14 },
+        { header: tr({ ru: "Способ", ro: "Metodă" }), key: "paymentMethod", width: 12 },
+        { header: tr({ ru: "Дата", ro: "Data" }), key: "dateTime", width: 20 },
       ];
       sheet.getRow(1).font = { bold: true };
 
@@ -182,27 +188,27 @@ export class ReportsService {
           sheet.addRow({
             studentName: p.studentName,
             amount: p.amount,
-            paymentMethod: METHOD_LABEL[p.paymentMethod] ?? p.paymentMethod,
-            dateTime: new Date(p.dateTime).toLocaleString("ru-RU"),
+            paymentMethod: methodLabel(p.paymentMethod) ?? p.paymentMethod,
+            dateTime: new Date(p.dateTime).toLocaleString(currentLocale()),
           });
         }
         sheet.addRow({});
-        const tuitionTotalRow = sheet.addRow({ studentName: "Итого за месяц", amount: group.totalCollected });
+        const tuitionTotalRow = sheet.addRow({ studentName: tr({ ru: "Итого за месяц", ro: "Total pe lună" }), amount: group.totalCollected });
         tuitionTotalRow.font = { bold: true };
 
         if (group.deposits.length > 0) {
           sheet.addRow({});
-          const header = sheet.addRow({ studentName: "Пополнения баланса (аванс)" });
+          const header = sheet.addRow({ studentName: tr({ ru: "Пополнения баланса (аванс)", ro: "Alimentări de sold (avans)" }) });
           header.font = { bold: true };
           for (const d of group.deposits) {
             sheet.addRow({
               studentName: d.studentName,
               amount: d.amount,
-              paymentMethod: METHOD_LABEL[d.paymentMethod] ?? d.paymentMethod,
-              dateTime: new Date(d.dateTime).toLocaleString("ru-RU"),
+              paymentMethod: methodLabel(d.paymentMethod) ?? d.paymentMethod,
+              dateTime: new Date(d.dateTime).toLocaleString(currentLocale()),
             });
           }
-          const depositsTotalRow = sheet.addRow({ studentName: "Итого пополнений", amount: group.depositsTotal });
+          const depositsTotalRow = sheet.addRow({ studentName: tr({ ru: "Итого пополнений", ro: "Total alimentări" }), amount: group.depositsTotal });
           depositsTotalRow.font = { bold: true };
         }
       }
@@ -288,7 +294,10 @@ export class ReportsService {
         actorId: l.editedBy.id,
         actorName: l.editedBy.fullName,
         studentName: l.payment.student.fullName,
-        description: `Оплата изменена: ${l.oldAmount} (${METHOD_LABEL[l.oldMethod]}) → ${l.newAmount} (${METHOD_LABEL[l.newMethod]}). Причина: ${l.reason}`,
+        description: tr({
+          ru: `Оплата изменена: ${l.oldAmount} (${methodLabel(l.oldMethod)}) → ${l.newAmount} (${methodLabel(l.newMethod)}). Причина: ${l.reason}`,
+          ro: `Plată modificată: ${l.oldAmount} (${methodLabel(l.oldMethod)}) → ${l.newAmount} (${methodLabel(l.newMethod)}). Motiv: ${l.reason}`,
+        }),
       })),
       ...lessonLogs.map((l) => ({
         id: l.id,
@@ -299,20 +308,26 @@ export class ReportsService {
         studentName: l.studentNames,
         description:
           l.action === "CANCELLED"
-            ? `Отменено индивидуальное занятие (${l.teacherName}, ${new Date(l.lessonStartAt).toLocaleString("ru-RU")})`
-            : `Оплата индивидуального занятия: ${l.amount ?? ""}${l.details ? ` — ${l.details}` : ""}`,
+            ? tr({
+                ru: `Отменено индивидуальное занятие (${l.teacherName}, ${new Date(l.lessonStartAt).toLocaleString(currentLocale())})`,
+                ro: `Lecție individuală anulată (${l.teacherName}, ${new Date(l.lessonStartAt).toLocaleString(currentLocale())})`,
+              })
+            : tr({
+                ru: `Оплата индивидуального занятия: ${l.amount ?? ""}${l.details ? ` — ${l.details}` : ""}`,
+                ro: `Plata lecției individuale: ${l.amount ?? ""}${l.details ? ` — ${l.details}` : ""}`,
+              }),
       })),
       ...erasureLogs.map((l) => ({
         id: l.id,
         category: "STUDENT_ANONYMIZED" as const,
         date: l.createdAt,
         actorId: l.actor?.id ?? "",
-        actorName: l.actor?.fullName ?? "Автоматически (истёк срок хранения)",
+        actorName: l.actor?.fullName ?? tr({ ru: "Автоматически (истёк срок хранения)", ro: "Automat (termenul de păstrare a expirat)" }),
         studentName: l.studentLabel,
         description:
           l.reason === "RETENTION"
-            ? "Данные ученика и родителя обезличены автоматически по сроку хранения"
-            : "Данные ученика и родителя обезличены по запросу (право на удаление)",
+            ? tr({ ru: "Данные ученика и родителя обезличены автоматически по сроку хранения", ro: "Datele elevului și ale părintelui au fost anonimizate automat la expirarea termenului de păstrare" })
+            : tr({ ru: "Данные ученика и родителя обезличены по запросу (право на удаление)", ro: "Datele elevului și ale părintelui au fost anonimizate la cerere (dreptul la ștergere)" }),
       })),
     ].sort((a, b) => b.date.getTime() - a.date.getTime());
 

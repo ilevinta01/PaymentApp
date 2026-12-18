@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { langOf, runWithLang, tr } from "../i18n/lang";
 import { PrismaService } from "../prisma/prisma.service";
 import {
   BUTTONS,
@@ -88,6 +89,11 @@ export class TelegramBotService {
     if (!settings?.isTelegramEnabled || !settings.telegramBotToken || !tenant) return;
     const token = settings.telegramBotToken;
 
+    // У вебхука Telegram нет заголовка языка приложения — тексты ответов берём по языку центра.
+    await runWithLang(langOf(settings), () => this.processUpdate(tenantId, update, token, tenant.name));
+  }
+
+  private async processUpdate(tenantId: string, update: TgUpdate, token: string, tenantName: string): Promise<void> {
     const message = update.message;
     if (message && message.chat.type === "private") {
       const chatId = String(message.chat.id);
@@ -105,7 +111,7 @@ export class TelegramBotService {
       } else if (command === "/start" && consentStatusOf(chat) === "ACCEPTED") {
         await this.telegram.sendMessage(token, chatId, MESSAGES.alreadyAccepted);
       } else if (consentStatusOf(chat) !== "ACCEPTED") {
-        await this.sendConsentRequest(token, chatId, tenant.name);
+        await this.sendConsentRequest(token, chatId, tenantName);
       }
       return;
     }
@@ -132,7 +138,7 @@ export class TelegramBotService {
         });
         await this.telegram.callApi(token, "answerCallbackQuery", {
           callback_query_id: query.id,
-          text: "Согласие сохранено / Acord salvat",
+          text: tr({ ru: "Согласие сохранено", ro: "Acord salvat" }),
         });
         await this.removeKeyboard(token, chatId, query.message.message_id);
         await this.telegram.sendMessage(token, chatId, MESSAGES.accepted);
@@ -204,7 +210,8 @@ export class TelegramBotService {
       create: { tenantId, chatId },
       update: {},
     });
-    await this.sendConsentRequest(settings.telegramBotToken, chatId, tenant.name);
+    const botToken = settings.telegramBotToken;
+    await runWithLang(langOf(settings), () => this.sendConsentRequest(botToken, chatId, tenant.name));
     return { sent: true };
   }
 
@@ -216,7 +223,7 @@ export class TelegramBotService {
     });
     return chats.map((chat) => ({
       chatId: chat.chatId,
-      name: [chat.firstName, chat.lastName].filter(Boolean).join(" ") || `Чат ${chat.chatId}`,
+      name: [chat.firstName, chat.lastName].filter(Boolean).join(" ") || `${tr({ ru: "Чат", ro: "Chat" })} ${chat.chatId}`,
       username: chat.username,
       consentStatus: consentStatusOf(chat),
       consentAcceptedAt: chat.consentAcceptedAt,

@@ -1,6 +1,7 @@
 import { CanActivate, ExecutionContext, HttpException, HttpStatus, Injectable, SetMetadata } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { clientIp } from "../common/client-ip";
+import { tr } from "../i18n/lang";
 
 const RATE_LIMIT_KEY = "rateLimit";
 
@@ -30,7 +31,10 @@ export class RateLimitGuard implements CanActivate {
     const windowMs = cfg.windowSeconds * 1000;
     const recent = (this.hits.get(key) ?? []).filter((t) => now - t < windowMs);
     if (recent.length >= cfg.limit) {
-      throw new HttpException("Слишком много попыток. Подождите немного и повторите.", HttpStatus.TOO_MANY_REQUESTS);
+      throw new HttpException(
+        tr({ ru: "Слишком много попыток. Подождите немного и повторите.", ro: "Prea multe încercări. Așteptați puțin și încercați din nou." }),
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
     recent.push(now);
     this.hits.set(key, recent);

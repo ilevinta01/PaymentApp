@@ -18,6 +18,7 @@ import {
 import { FileInterceptor } from "@nestjs/platform-express";
 import { diskStorage, memoryStorage } from "multer";
 import { Public } from "../auth/decorators/public.decorator";
+import { tr } from "../i18n/lang";
 import { CreateTenantDto } from "./dto/create-tenant.dto";
 import { UpdateBrandingDto } from "./dto/update-branding.dto";
 import { UpdateFeaturesDto } from "./dto/update-features.dto";
@@ -76,7 +77,7 @@ export class PlatformController {
   @Get(":id/contract")
   async downloadContract(@Param("id") id: string): Promise<StreamableFile> {
     const tenant = await this.service.getTenant(id);
-    if (!tenant?.contractFileUrl) throw new NotFoundException("Контракт не загружен");
+    if (!tenant?.contractFileUrl) throw new NotFoundException(tr({ ru: "Контракт не загружен", ro: "Contractul nu a fost încărcat" }));
     return new StreamableFile(createReadStream(join(UPLOADS_DIR, tenant.contractFileUrl)));
   }
 
@@ -88,9 +89,9 @@ export class PlatformController {
   @Post(":id/logo")
   @UseInterceptors(FileInterceptor("file", { storage: memoryStorage(), limits: { fileSize: 1024 * 1024 } }))
   uploadLogo(@Param("id") id: string, @UploadedFile() file: Express.Multer.File) {
-    if (!file) throw new BadRequestException("Файл логотипа не получен");
+    if (!file) throw new BadRequestException(tr({ ru: "Файл логотипа не получен", ro: "Fișierul cu logoul nu a fost primit" }));
     if (!ALLOWED_LOGO_TYPES.includes(file.mimetype)) {
-      throw new BadRequestException("Логотип должен быть PNG, JPEG, WebP или SVG");
+      throw new BadRequestException(tr({ ru: "Логотип должен быть PNG, JPEG, WebP или SVG", ro: "Logoul trebuie să fie în format PNG, JPEG, WebP sau SVG" }));
     }
     const dataUrl = `data:${file.mimetype};base64,${file.buffer.toString("base64")}`;
     return this.service.saveLogo(id, dataUrl);

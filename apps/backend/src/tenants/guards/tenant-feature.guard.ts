@@ -3,6 +3,7 @@ import { Reflector } from "@nestjs/core";
 import { FeatureKey, JwtPayload } from "@oplata/shared";
 import { PrismaService } from "../../prisma/prisma.service";
 import { FEATURE_KEY } from "../decorators/require-feature.decorator";
+import { tr } from "../../i18n/lang";
 
 // Позволяет владельцу платформы продавать функции по отдельности: если у тенанта функция
 // не подключена, соответствующий эндпоинт недоступен, даже если роль пользователя подходит.
@@ -26,7 +27,12 @@ export class TenantFeatureGuard implements CanActivate {
 
     const settings = await this.prisma.tenantSettings.findUnique({ where: { tenantId: user.tenantId } });
     if (!settings?.[feature]) {
-      throw new ForbiddenException("Эта функция не подключена для вашего центра. Обратитесь к владельцу платформы.");
+      throw new ForbiddenException(
+        tr({
+          ru: "Эта функция не подключена для вашего центра. Обратитесь к владельцу платформы.",
+          ro: "Această funcționalitate nu este activată pentru centrul dumneavoastră. Contactați proprietarul platformei.",
+        }),
+      );
     }
     return true;
   }

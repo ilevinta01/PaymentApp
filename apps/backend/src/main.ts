@@ -4,6 +4,7 @@ import { ValidationPipe } from "@nestjs/common";
 import { NestExpressApplication } from "@nestjs/platform-express";
 import helmet from "helmet";
 import { AppModule } from "./app.module";
+import { langMiddleware } from "./i18n/lang";
 
 // Сайты, которым разрешено обращаться к API из браузера. Можно переопределить переменной CORS_ORIGINS
 // (список через запятую). Запросы без Origin (Telegram, проверки /health, curl) CORS не касается.
@@ -32,6 +33,8 @@ async function bootstrap() {
     origin: (origin, cb) => cb(null, !origin || isAllowedOrigin(origin)),
     credentials: true,
   });
+  // Язык ответов (русский/румынский) берётся из заголовка Accept-Language.
+  app.use(langMiddleware);
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
 
   const port = process.env.PORT ? Number(process.env.PORT) : 3001;

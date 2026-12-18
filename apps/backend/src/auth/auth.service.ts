@@ -13,6 +13,7 @@ import { AuthResponse, JwtPayload, Role } from "@oplata/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { MailService } from "../mail/mail.service";
 import { inviteEmail, resetEmail } from "../mail/mail-templates";
+import { tr } from "../i18n/lang";
 
 export const MAX_FAILED_ATTEMPTS = 3;
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -61,19 +62,19 @@ export class AuthService {
     // есть ли такой email в системе.
     if (!user) {
       await bcrypt.compare(password, DUMMY_HASH);
-      throw new UnauthorizedException("Неверный email или пароль");
+      throw new UnauthorizedException(tr({ ru: "Неверный email или пароль", ro: "Adresa de email sau parola este incorectă" }));
     }
-    if (!user.isActive) throw new UnauthorizedException("Неверный email или пароль");
+    if (!user.isActive) throw new UnauthorizedException(tr({ ru: "Неверный email или пароль", ro: "Adresa de email sau parola este incorectă" }));
 
     if (user.lockedAt) {
       throw new HttpException(
-        { statusCode: 423, code: "ACCOUNT_LOCKED", message: "Аккаунт заблокирован после 3 неверных попыток. Восстановите пароль через email." },
+        { statusCode: 423, code: "ACCOUNT_LOCKED", message: tr({ ru: "Аккаунт заблокирован после 3 неверных попыток. Восстановите пароль через email.", ro: "Contul a fost blocat după 3 încercări greșite. Recuperați parola prin email." }) },
         423,
       );
     }
     if (!user.emailVerifiedAt) {
       throw new HttpException(
-        { statusCode: 403, code: "EMAIL_NOT_VERIFIED", message: "Email не подтверждён. Откройте письмо-приглашение или нажмите «Забыли пароль»." },
+        { statusCode: 403, code: "EMAIL_NOT_VERIFIED", message: tr({ ru: "Email не подтверждён. Откройте письмо-приглашение или нажмите «Забыли пароль».", ro: "Adresa de email nu este confirmată. Deschideți emailul cu invitația sau apăsați «Am uitat parola»." }) },
         403,
       );
     }
@@ -89,13 +90,13 @@ export class AuthService {
         // Сразу отправляем письмо со ссылкой на восстановление — владелец аккаунта не останется без доступа.
         await this.sendAccessLink(user.id).catch(() => undefined);
         throw new HttpException(
-          { statusCode: 423, code: "ACCOUNT_LOCKED", message: "Аккаунт заблокирован после 3 неверных попыток. Мы отправили письмо со ссылкой для восстановления пароля." },
+          { statusCode: 423, code: "ACCOUNT_LOCKED", message: tr({ ru: "Аккаунт заблокирован после 3 неверных попыток. Мы отправили письмо со ссылкой для восстановления пароля.", ro: "Contul a fost blocat după 3 încercări greșite. Am trimis un email cu linkul pentru recuperarea parolei." }) },
           423,
         );
       }
       const left = MAX_FAILED_ATTEMPTS - updated.failedLoginAttempts;
       throw new HttpException(
-        { statusCode: 401, code: "BAD_CREDENTIALS", message: `Неверный email или пароль. Осталось попыток: ${left}.`, attemptsLeft: left },
+        { statusCode: 401, code: "BAD_CREDENTIALS", message: tr({ ru: `Неверный email или пароль. Осталось попыток: ${left}.`, ro: `Adresa de email sau parola este incorectă. Încercări rămase: ${left}.` }), attemptsLeft: left },
         401,
       );
     }
@@ -169,7 +170,7 @@ export class AuthService {
       include: { user: true },
     });
     if (!record || record.usedAt || record.expiresAt < new Date() || !record.user.isActive) {
-      throw new BadRequestException("Ссылка недействительна или устарела. Запросите новую.");
+      throw new BadRequestException(tr({ ru: "Ссылка недействительна или устарела. Запросите новую.", ro: "Linkul nu este valid sau a expirat. Solicitați unul nou." }));
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
@@ -205,14 +206,23 @@ export class AuthService {
       if (updated.failedLoginAttempts >= MAX_FAILED_ATTEMPTS) {
         await this.prisma.user.update({ where: { id: userId }, data: { lockedAt: new Date() } });
         await this.sendAccessLink(userId).catch(() => undefined);
-        throw new ForbiddenException("Аккаунт заблокирован после 3 неверных попыток. Мы отправили письмо для восстановления пароля.");
+        throw new ForbiddenException(
+          tr({
+            ru: "Аккаунт заблокирован после 3 неверных попыток. Мы отправили письмо для восстановления пароля.",
+            ro: "Contul a fost blocat după 3 încercări greșite. Am trimis un email pentru recuperarea parolei.",
+          }),
+        );
       }
+      const attemptsLeft = MAX_FAILED_ATTEMPTS - updated.failedLoginAttempts;
       throw new BadRequestException(
-        `Текущий пароль неверный. Осталось попыток: ${MAX_FAILED_ATTEMPTS - updated.failedLoginAttempts}.`,
+        tr({
+          ru: `Текущий пароль неверный. Осталось попыток: ${attemptsLeft}.`,
+          ro: `Parola curentă este incorectă. Încercări rămase: ${attemptsLeft}.`,
+        }),
       );
     }
     if (currentPassword === newPassword) {
-      throw new BadRequestException("Новый пароль должен отличаться от текущего");
+      throw new BadRequestException(tr({ ru: "Новый пароль должен отличаться от текущего", ro: "Parola nouă trebuie să fie diferită de cea curentă" }));
     }
 
     const now = new Date();
