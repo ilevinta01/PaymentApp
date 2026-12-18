@@ -14,11 +14,79 @@ import { getStudents } from "../../api/students";
 import { getTenantSettings } from "../../api/tenantSettings";
 import { getRooms } from "../../api/rooms";
 import { useAuthStore } from "../../store/auth.store";
+import { localeOf, useLang, useT } from "../../i18n";
+
+const ru = {
+  newLesson: "Новое индивидуальное занятие",
+  chooseTeacher: "Выберите преподавателя",
+  rateNotSet: " (ставка не задана)",
+  findStudentPh: "Найти ученика по имени…",
+  hour: "Час",
+  min: "Мин",
+  minUnit: "мин",
+  noRoom: "Без зала",
+  subjectPhLong: "Тип занятия (необязательно): математика, латино, балет…",
+  subjectPhShort: "Тип занятия (необязательно)",
+  priceNote:
+    "Стоимость рассчитается автоматически (ставка преподавателя × длительность) и поровну разделится между выбранными учениками. Учитель и родители получат уведомление в Telegram, если оно подключено.",
+  creating: "Создаём…",
+  create: "Создать занятие",
+  createFailed: "Не удалось создать занятие.",
+  save: "Сохранить",
+  cancel: "Отмена",
+  updateFailed: "Не удалось изменить занятие.",
+  edit: "Изменить",
+  cancelLesson: "Отменить",
+  cancelConfirm:
+    "Отменить это индивидуальное занятие? Преподаватель/администратор и родители получат уведомление.",
+  cancelFailed: "Не удалось отменить занятие.",
+  paid: "Оплачено",
+  fromBalance: "(с баланса)",
+  cash: "Наличные",
+  card: "Карта",
+  fromBalanceBtn: "С баланса",
+  title: "Индивидуальные занятия",
+  loading: "Загрузка…",
+  noLessons: "Занятий пока нет",
+};
+const ro: typeof ru = {
+  newLesson: "Lecție individuală nouă",
+  chooseTeacher: "Alegeți profesorul",
+  rateNotSet: " (tarif nesetat)",
+  findStudentPh: "Căutați elevul după nume…",
+  hour: "Ora",
+  min: "Min",
+  minUnit: "min",
+  noRoom: "Fără sală",
+  subjectPhLong: "Tipul lecției (opțional): matematică, latino, balet…",
+  subjectPhShort: "Tipul lecției (opțional)",
+  priceNote:
+    "Costul se calculează automat (tariful profesorului × durata) și se împarte în mod egal între elevii aleși. Profesorul și părinții vor primi o notificare în Telegram, dacă este conectat.",
+  creating: "Se creează…",
+  create: "Creează lecția",
+  createFailed: "Nu s-a putut crea lecția.",
+  save: "Salvează",
+  cancel: "Anulează",
+  updateFailed: "Nu s-a putut modifica lecția.",
+  edit: "Modifică",
+  cancelLesson: "Anulează",
+  cancelConfirm:
+    "Anulați această lecție individuală? Profesorul/administratorul și părinții vor primi o notificare.",
+  cancelFailed: "Nu s-a putut anula lecția.",
+  paid: "Achitat",
+  fromBalance: "(din sold)",
+  cash: "Numerar",
+  card: "Card",
+  fromBalanceBtn: "Din sold",
+  title: "Lecții individuale",
+  loading: "Se încarcă…",
+  noLessons: "Încă nu există lecții",
+};
 
 type PayVariables = { participantId: string } & Parameters<typeof markIndividualLessonParticipantPaid>[1];
 
-function formatDateTime(iso: string) {
-  return new Date(iso).toLocaleString("ru-RU", { dateStyle: "medium", timeStyle: "short" });
+function formatDateTime(iso: string, lang: "ru" | "ro") {
+  return new Date(iso).toLocaleString(localeOf(lang), { dateStyle: "medium", timeStyle: "short" });
 }
 
 function getErrorMessage(error: unknown, fallback: string): string {
@@ -45,6 +113,7 @@ const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
 const MINUTES = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, "0"));
 
 function CreateLessonForm({ onCreated, showRooms }: { onCreated: () => void; showRooms: boolean }) {
+  const t = useT({ ru, ro });
   const isAdmin = useAuthStore((s) => s.user?.role) === Role.SUPER_ADMIN;
   const { data: staff } = useQuery({ queryKey: ["staff"], queryFn: getStaff, enabled: isAdmin });
   const teachers = staff?.filter((s) => s.role === Role.TEACHER) ?? [];
@@ -112,7 +181,7 @@ function CreateLessonForm({ onCreated, showRooms }: { onCreated: () => void; sho
       }}
       className="space-y-3 rounded-xl border border-slate-200 bg-white p-4"
     >
-      <h2 className="text-lg font-semibold text-slate-900">Новое индивидуальное занятие</h2>
+      <h2 className="text-lg font-semibold text-slate-900">{t.newLesson}</h2>
 
       {isAdmin && (
         <select
@@ -121,11 +190,11 @@ function CreateLessonForm({ onCreated, showRooms }: { onCreated: () => void; sho
           required
           className="w-full rounded-lg border border-slate-300 px-3 py-2"
         >
-          <option value="">Выберите преподавателя</option>
-          {teachers.map((t) => (
-            <option key={t.id} value={t.id} disabled={!t.individualLessonRate}>
-              {t.fullName}
-              {!t.individualLessonRate ? " (ставка не задана)" : ""}
+          <option value="">{t.chooseTeacher}</option>
+          {teachers.map((teacher) => (
+            <option key={teacher.id} value={teacher.id} disabled={!teacher.individualLessonRate}>
+              {teacher.fullName}
+              {!teacher.individualLessonRate ? t.rateNotSet : ""}
             </option>
           ))}
         </select>
@@ -147,7 +216,7 @@ function CreateLessonForm({ onCreated, showRooms }: { onCreated: () => void; sho
           ))}
         </div>
         <input
-          placeholder="Найти ученика по имени…"
+          placeholder={t.findStudentPh}
           value={studentQuery}
           onChange={(e) => setStudentQuery(e.target.value)}
           className="w-full rounded-lg border border-slate-300 px-3 py-2"
@@ -189,7 +258,7 @@ function CreateLessonForm({ onCreated, showRooms }: { onCreated: () => void; sho
           className="rounded-lg border border-slate-300 px-3 py-2"
         >
           <option value="" disabled>
-            Час
+            {t.hour}
           </option>
           {HOURS.map((h) => (
             <option key={h} value={h}>
@@ -204,7 +273,7 @@ function CreateLessonForm({ onCreated, showRooms }: { onCreated: () => void; sho
           className="rounded-lg border border-slate-300 px-3 py-2"
         >
           <option value="" disabled>
-            Мин
+            {t.min}
           </option>
           {MINUTES.map((m) => (
             <option key={m} value={m}>
@@ -221,7 +290,7 @@ function CreateLessonForm({ onCreated, showRooms }: { onCreated: () => void; sho
           required
           className="w-28 rounded-lg border border-slate-300 px-3 py-2"
         />
-        <span className="self-center text-sm text-slate-500">мин</span>
+        <span className="self-center text-sm text-slate-500">{t.minUnit}</span>
       </div>
 
       {showRooms && rooms && rooms.length > 0 && (
@@ -230,7 +299,7 @@ function CreateLessonForm({ onCreated, showRooms }: { onCreated: () => void; sho
           onChange={(e) => setRoomId(e.target.value)}
           className="w-full rounded-lg border border-slate-300 px-3 py-2"
         >
-          <option value="">Без зала</option>
+          <option value="">{t.noRoom}</option>
           {rooms.map((room) => (
             <option key={room.id} value={room.id}>
               {room.name}
@@ -240,25 +309,24 @@ function CreateLessonForm({ onCreated, showRooms }: { onCreated: () => void; sho
       )}
 
       <input
-        placeholder="Тип занятия (необязательно): математика, латино, балет…"
+        placeholder={t.subjectPhLong}
         value={subject}
         onChange={(e) => setSubject(e.target.value)}
         className="w-full rounded-lg border border-slate-300 px-3 py-2"
       />
 
       <p className="text-xs text-slate-400">
-        Стоимость рассчитается автоматически (ставка преподавателя × длительность) и поровну разделится между
-        выбранными учениками. Учитель и родители получат уведомление в Telegram, если оно подключено.
+        {t.priceNote}
       </p>
 
       <button
         disabled={mutation.isPending || selectedStudents.length === 0}
         className="w-full rounded-lg bg-[var(--brand-primary)] py-2.5 font-medium text-white disabled:opacity-60"
       >
-        {mutation.isPending ? "Создаём…" : "Создать занятие"}
+        {mutation.isPending ? t.creating : t.create}
       </button>
       {mutation.isError && (
-        <p className="text-sm text-red-600">{getErrorMessage(mutation.error, "Не удалось создать занятие.")}</p>
+        <p className="text-sm text-red-600">{getErrorMessage(mutation.error, t.createFailed)}</p>
       )}
       {warnings.length > 0 && (
         <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
@@ -282,6 +350,7 @@ function EditLessonForm({
   onDone: () => void;
   onWarnings: (warnings: string[]) => void;
 }) {
+  const t = useT({ ru, ro });
   const start = new Date(lesson.startAt);
   const [date, setDate] = useState(start.toISOString().slice(0, 10));
   const [hour, setHour] = useState(String(start.getHours()).padStart(2, "0"));
@@ -356,7 +425,7 @@ function EditLessonForm({
           onChange={(e) => setDurationMinutes(Number(e.target.value))}
           className="w-24 rounded-lg border border-slate-300 px-3 py-2"
         />
-        <span className="self-center text-sm text-slate-500">мин</span>
+        <span className="self-center text-sm text-slate-500">{t.minUnit}</span>
       </div>
       {showRooms && rooms && rooms.length > 0 && (
         <select
@@ -364,7 +433,7 @@ function EditLessonForm({
           onChange={(e) => setRoomId(e.target.value)}
           className="w-full rounded-lg border border-slate-300 px-3 py-2"
         >
-          <option value="">Без зала</option>
+          <option value="">{t.noRoom}</option>
           {rooms.map((room) => (
             <option key={room.id} value={room.id}>
               {room.name}
@@ -373,7 +442,7 @@ function EditLessonForm({
         </select>
       )}
       <input
-        placeholder="Тип занятия (необязательно)"
+        placeholder={t.subjectPhShort}
         value={subject}
         onChange={(e) => setSubject(e.target.value)}
         className="w-full rounded-lg border border-slate-300 px-3 py-2"
@@ -384,14 +453,14 @@ function EditLessonForm({
           disabled={mutation.isPending}
           className="rounded-lg bg-[var(--brand-primary)] px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
         >
-          Сохранить
+          {t.save}
         </button>
         <button onClick={onDone} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-600">
-          Отмена
+          {t.cancel}
         </button>
       </div>
       {mutation.isError && (
-        <p className="text-sm text-red-600">{getErrorMessage(mutation.error, "Не удалось изменить занятие.")}</p>
+        <p className="text-sm text-red-600">{getErrorMessage(mutation.error, t.updateFailed)}</p>
       )}
     </div>
   );
@@ -416,6 +485,8 @@ function LessonRow({
   onWarnings: (warnings: string[]) => void;
   payMutation: ReturnType<typeof useMutation<unknown, Error, PayVariables>>;
 }) {
+  const t = useT({ ru, ro });
+  const lang = useLang();
   const [editing, setEditing] = useState(autoEdit && canEdit);
   const rowRef = useRef<HTMLLIElement>(null);
 
@@ -434,35 +505,35 @@ function LessonRow({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="font-medium text-slate-800">
-            {formatDateTime(lesson.startAt)}
+            {formatDateTime(lesson.startAt, lang)}
             {lesson.subject ? ` · ${lesson.subject}` : ""}
           </p>
           <p className="text-sm text-slate-500">
-            {lesson.teacherName} · {lesson.durationMinutes} мин · {lesson.totalPrice}
+            {lesson.teacherName} · {lesson.durationMinutes} {t.minUnit} ·{lesson.totalPrice}
             {lesson.roomName ? ` · ${lesson.roomName}` : ""}
           </p>
         </div>
         {canEdit && !editing && (
           <div className="flex gap-3">
             <button onClick={() => setEditing(true)} className="text-sm font-medium text-[var(--brand-primary)]">
-              Изменить
+              {t.edit}
             </button>
             <button
               onClick={() => {
-                if (confirm("Отменить это индивидуальное занятие? Преподаватель/администратор и родители получат уведомление.")) {
+                if (confirm(t.cancelConfirm)) {
                   deleteMutation.mutate();
                 }
               }}
               disabled={deleteMutation.isPending}
               className="text-sm font-medium text-red-600"
             >
-              Отменить
+              {t.cancelLesson}
             </button>
           </div>
         )}
       </div>
       {deleteMutation.isError && (
-        <p className="text-sm text-red-600">{getErrorMessage(deleteMutation.error, "Не удалось отменить занятие.")}</p>
+        <p className="text-sm text-red-600">{getErrorMessage(deleteMutation.error, t.cancelFailed)}</p>
       )}
 
       {editing && (
@@ -486,7 +557,7 @@ function LessonRow({
               </span>
               {p.isPaid ? (
                 <span className="text-emerald-600">
-                  Оплачено {p.paidFromBalance ? "(с баланса)" : `(${p.paymentMethod})`}
+                  {t.paid} {p.paidFromBalance ? t.fromBalance : `(${p.paymentMethod})`}
                 </span>
               ) : (
                 <div className="flex gap-2">
@@ -494,14 +565,14 @@ function LessonRow({
                     onClick={() => payMutation.mutate({ participantId: p.id, paymentMethod: PaymentMethod.CASH })}
                     className="rounded-lg border border-slate-300 px-2 py-1 text-xs text-slate-600"
                   >
-                    Наличные
+                    {t.cash}
                   </button>
                   {isCardEnabled && (
                     <button
                       onClick={() => payMutation.mutate({ participantId: p.id, paymentMethod: PaymentMethod.CARD })}
                       className="rounded-lg border border-slate-300 px-2 py-1 text-xs text-slate-600"
                     >
-                      Карта
+                      {t.card}
                     </button>
                   )}
                   {p.studentBalance !== undefined && Number(p.studentBalance) >= Number(p.shareAmount) && (
@@ -509,7 +580,7 @@ function LessonRow({
                       onClick={() => payMutation.mutate({ participantId: p.id, fromBalance: true })}
                       className="rounded-lg border border-slate-300 px-2 py-1 text-xs text-slate-600"
                     >
-                      С баланса
+                      {t.fromBalanceBtn}
                     </button>
                   )}
                 </div>
@@ -523,6 +594,7 @@ function LessonRow({
 }
 
 export default function IndividualLessonsPage() {
+  const t = useT({ ru, ro });
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((s) => s.user);
   const isAdmin = currentUser?.role === Role.SUPER_ADMIN;
@@ -542,7 +614,7 @@ export default function IndividualLessonsPage() {
 
   return (
     <div className="space-y-6">
-      <h2 className="text-lg font-semibold text-slate-900">Индивидуальные занятия</h2>
+      <h2 className="text-lg font-semibold text-slate-900">{t.title}</h2>
       {warnings.length > 0 && (
         <div className="space-y-1 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
           {warnings.map((w) => (
@@ -552,7 +624,7 @@ export default function IndividualLessonsPage() {
       )}
       <CreateLessonForm onCreated={invalidate} showRooms={!!settings?.isScheduleEnabled} />
 
-      {isLoading && <p className="text-slate-500">Загрузка…</p>}
+      {isLoading && <p className="text-slate-500">{t.loading}</p>}
       <ul className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">
         {lessons?.map((lesson) => (
           <LessonRow
@@ -567,7 +639,7 @@ export default function IndividualLessonsPage() {
             payMutation={payMutation}
           />
         ))}
-        {lessons?.length === 0 && <li className="px-4 py-4 text-slate-500">Занятий пока нет</li>}
+        {lessons?.length === 0 && <li className="px-4 py-4 text-slate-500">{t.noLessons}</li>}
       </ul>
     </div>
   );

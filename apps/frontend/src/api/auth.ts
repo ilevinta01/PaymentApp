@@ -1,6 +1,7 @@
 import { isAxiosError } from "axios";
 import { AuthResponse } from "@oplata/shared";
 import { apiClient } from "./client";
+import { getLang } from "../i18n";
 
 export async function login(email: string, password: string): Promise<AuthResponse> {
   const { data } = await apiClient.post<AuthResponse>("/auth/login", { email, password });
@@ -31,7 +32,7 @@ export function errorMessage(error: unknown, fallback: string): string {
     const message = error.response?.data?.message;
     if (Array.isArray(message)) return message[0] ?? fallback;
     if (typeof message === "string") return message;
-    if (error.response?.status === 429) return "Слишком много попыток. Подождите немного и повторите.";
+    if (error.response?.status === 429) return getLang() === "ro" ? "Prea multe încercări. Așteptați puțin și încercați din nou." : "Слишком много попыток. Подождите немного и повторите.";
   }
   return fallback;
 }

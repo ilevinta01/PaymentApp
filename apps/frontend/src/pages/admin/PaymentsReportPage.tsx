@@ -2,6 +2,39 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { exportPaymentsByGroup, getPaymentsByGroup } from "../../api/reports";
 import { getLastMonths } from "../../utils/months";
+import { useT, useLang, localeOf } from "../../i18n";
+import { common } from "../../i18n/common";
+
+const ru = {
+  title: "Отчёт по оплатам",
+  building: "Формируем…",
+  downloadAll: "Скачать Excel (все группы)",
+  downloadOne: "Скачать Excel",
+  noPayments: "Оплат за этот месяц нет",
+  collected: "Собрано:",
+  cashShort: "нал.",
+  cardShort: "карта",
+  paymentsCount: "платежей",
+  noneInGroup: "Оплат нет",
+  deposits: "Пополнения баланса за месяц:",
+  filePrefix: "оплаты",
+  fileAllGroups: "все-группы",
+};
+const ro: typeof ru = {
+  title: "Raport privind plățile",
+  building: "Se generează…",
+  downloadAll: "Descarcă Excel (toate grupele)",
+  downloadOne: "Descarcă Excel",
+  noPayments: "Nu există plăți pentru această lună",
+  collected: "Încasat:",
+  cashShort: "num.",
+  cardShort: "card",
+  paymentsCount: "plăți",
+  noneInGroup: "Nu există plăți",
+  deposits: "Alimentări de sold pe lună:",
+  filePrefix: "plati",
+  fileAllGroups: "toate-grupele",
+};
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = window.URL.createObjectURL(blob);
@@ -13,7 +46,10 @@ function downloadBlob(blob: Blob, filename: string) {
 }
 
 export default function PaymentsReportPage() {
-  const months = getLastMonths(6);
+  const t = useT({ ru, ro });
+  const c = useT(common);
+  const lang = useLang();
+  const months = getLastMonths(6, lang);
   const [periodMonth, setPeriodMonth] = useState(months[0].value);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const { data: groups, isLoading } = useQuery({
@@ -25,7 +61,7 @@ export default function PaymentsReportPage() {
     setDownloadingId(groupId ?? "all");
     try {
       const blob = await exportPaymentsByGroup(periodMonth, groupId);
-      downloadBlob(blob, `оплаты-${label ?? "все-группы"}-${periodMonth}.xlsx`);
+      downloadBlob(blob, `${t.filePrefix}-${label ?? t.fileAllGroups}-${periodMonth}.xlsx`);
     } finally {
       setDownloadingId(null);
     }
@@ -34,7 +70,7 @@ export default function PaymentsReportPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-slate-900">Отчёт по оплатам</h2>
+        <h2 className="text-lg font-semibold text-slate-900">{t.title}</h2>
         <select
           value={periodMonth}
           onChange={(e) => setPeriodMonth(e.target.value)}
@@ -53,11 +89,11 @@ export default function PaymentsReportPage() {
         disabled={downloadingId === "all"}
         className="rounded-lg bg-[var(--brand-primary)] px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
       >
-        {downloadingId === "all" ? "Формируем…" : "Скачать Excel (все группы)"}
+        {downloadingId === "all" ? t.building : t.downloadAll}
       </button>
 
-      {isLoading && <p className="text-slate-500">Загрузка…</p>}
-      {groups?.length === 0 && <p className="text-slate-500">Оплат за этот месяц нет</p>}
+      {isLoading && <p className="text-slate-500">{c.loading}</p>}
+      {groups?.length === 0 && <p className="text-slate-500">{t.noPayments}</p>}
 
       <div className="space-y-4">
         {groups?.map((group) => (
@@ -66,8 +102,8 @@ export default function PaymentsReportPage() {
               <div>
                 <p className="font-semibold text-slate-800">{group.groupName}</p>
                 <p className="text-sm text-slate-500">
-                  Собрано: {group.totalCollected} (нал. {group.cashTotal} · карта {group.cardTotal}) ·{" "}
-                  {group.paymentsCount} платежей
+                  {t.collected} {group.totalCollected} ({t.cashShort} {group.cashTotal} · {t.cardShort} {group.cardTotal}) ·{" "}
+                  {group.paymentsCount} {t.paymentsCount}
                 </p>
               </div>
               <button
@@ -75,7 +111,7 @@ export default function PaymentsReportPage() {
                 disabled={downloadingId === group.groupId}
                 className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-600 disabled:opacity-60"
               >
-                {downloadingId === group.groupId ? "Формируем…" : "Скачать Excel"}
+                {downloadingId === group.groupId ? t.building : t.downloadOne}
               </button>
             </div>
             <ul className="divide-y divide-slate-200">
@@ -83,25 +119,25 @@ export default function PaymentsReportPage() {
                 <li key={p.id} className="flex items-center justify-between gap-2 px-4 py-2 text-sm">
                   <span className="text-slate-700">{p.studentName}</span>
                   <span className="text-slate-500">
-                    {p.amount} · {p.paymentMethod === "CASH" ? "Наличные" : "Карта"} ·{" "}
-                    {new Date(p.dateTime).toLocaleString("ru-RU")}
+                    {p.amount} · {p.paymentMethod === "CASH" ? c.cash : c.card} ·{" "}
+                    {new Date(p.dateTime).toLocaleString(localeOf(lang))}
                   </span>
                 </li>
               ))}
-              {group.payments.length === 0 && <li className="px-4 py-2 text-sm text-slate-400">Оплат нет</li>}
+              {group.payments.length === 0 && <li className="px-4 py-2 text-sm text-slate-400">{t.noneInGroup}</li>}
             </ul>
             {group.deposits.length > 0 && (
               <div className="border-t border-slate-100 bg-amber-50/40 px-4 py-2">
                 <p className="text-xs font-medium text-amber-700">
-                  Пополнения баланса за месяц: {group.depositsTotal}
+                  {t.deposits} {group.depositsTotal}
                 </p>
                 <ul className="mt-1 space-y-1">
                   {group.deposits.map((d) => (
                     <li key={d.id} className="flex items-center justify-between gap-2 text-sm">
                       <span className="text-slate-700">{d.studentName}</span>
                       <span className="text-slate-500">
-                        {d.amount} · {d.paymentMethod === "CASH" ? "Наличные" : "Карта"} ·{" "}
-                        {new Date(d.dateTime).toLocaleString("ru-RU")}
+                        {d.amount} · {d.paymentMethod === "CASH" ? c.cash : c.card} ·{" "}
+                        {new Date(d.dateTime).toLocaleString(localeOf(lang))}
                       </span>
                     </li>
                   ))}

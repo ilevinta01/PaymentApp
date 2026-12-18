@@ -4,27 +4,83 @@ import { Link } from "react-router-dom";
 import { getReportSummary } from "../../api/reports";
 import { getTenantSettings } from "../../api/tenantSettings";
 import { getLastMonths } from "../../utils/months";
+import { useT, useLang } from "../../i18n";
+import { common } from "../../i18n/common";
 
-const LINKS = [
-  { to: "/admin/reports/payments", label: "Оплаты (список и редактирование)" },
+const ru = {
+  title: "Отчёты",
+  linkPayments: "Оплаты (список и редактирование)",
+  linkPaymentsReport: "Отчёт по оплатам (по группам)",
+  linkDebtors: "Должники",
+  linkIndividualDebtors: "Должники по индивидуальным",
+  linkChangeLog: "Реестр изменений",
+  linkTeacherEarnings: "По преподавателям",
+  linkCashCollections: "Касса (инкассация)",
+  statCollected: "Собрано за месяц",
+  statCash: "Наличными",
+  statCard: "Картой",
+  statPayments: "Платежей",
+  statStudents: "Учеников всего",
+  statDebtors: "Должников",
+};
+const ro: typeof ru = {
+  title: "Rapoarte",
+  linkPayments: "Plăți (listă și modificare)",
+  linkPaymentsReport: "Raport privind plățile (pe grupe)",
+  linkDebtors: "Restanțieri",
+  linkIndividualDebtors: "Restanțieri la lecțiile individuale",
+  linkChangeLog: "Jurnal de modificări",
+  linkTeacherEarnings: "Pe profesori",
+  linkCashCollections: "Casă (predare numerar)",
+  statCollected: "Încasat pe lună",
+  statCash: "În numerar",
+  statCard: "Cu cardul",
+  statPayments: "Plăți",
+  statStudents: "Total elevi",
+  statDebtors: "Restanțieri",
+};
+
+const LINKS: {
+  to: string;
+  labelKey: keyof typeof ru;
+  feature?:
+    | "isPaymentsReportEnabled"
+    | "isDebtorsReportEnabled"
+    | "isIndividualDebtorsReportEnabled"
+    | "isChangeLogEnabled"
+    | "isTeacherEarningsEnabled"
+    | "isCashCollectionEnabled";
+}[] = [
+  { to: "/admin/reports/payments", labelKey: "linkPayments" },
   {
     to: "/admin/reports/payments-report",
-    label: "Отчёт по оплатам (по группам)",
+    labelKey: "linkPaymentsReport",
     feature: "isPaymentsReportEnabled" as const,
   },
-  { to: "/admin/reports/debtors", label: "Должники", feature: "isDebtorsReportEnabled" as const },
+  { to: "/admin/reports/debtors", labelKey: "linkDebtors", feature: "isDebtorsReportEnabled" as const },
   {
     to: "/admin/reports/individual-debtors",
-    label: "Должники по индивидуальным",
+    labelKey: "linkIndividualDebtors",
     feature: "isIndividualDebtorsReportEnabled" as const,
   },
-  { to: "/admin/reports/change-log", label: "Реестр изменений", feature: "isChangeLogEnabled" as const },
-  { to: "/admin/reports/teacher-earnings", label: "По преподавателям", feature: "isTeacherEarningsEnabled" as const },
-  { to: "/admin/reports/cash-collections", label: "Касса (инкассация)", feature: "isCashCollectionEnabled" as const },
+  { to: "/admin/reports/change-log", labelKey: "linkChangeLog", feature: "isChangeLogEnabled" as const },
+  {
+    to: "/admin/reports/teacher-earnings",
+    labelKey: "linkTeacherEarnings",
+    feature: "isTeacherEarningsEnabled" as const,
+  },
+  {
+    to: "/admin/reports/cash-collections",
+    labelKey: "linkCashCollections",
+    feature: "isCashCollectionEnabled" as const,
+  },
 ];
 
 export default function ReportsPage() {
-  const months = getLastMonths(6);
+  const t = useT({ ru, ro });
+  const c = useT(common);
+  const lang = useLang();
+  const months = getLastMonths(6, lang);
   const [periodMonth, setPeriodMonth] = useState(months[0].value);
   const { data, isLoading } = useQuery({
     queryKey: ["reports-summary", periodMonth],
@@ -36,19 +92,19 @@ export default function ReportsPage() {
 
   const stats = data
     ? [
-        { label: "Собрано за месяц", value: data.totalCollected },
-        { label: "Наличными", value: data.cashTotal },
-        { label: "Картой", value: data.cardTotal },
-        { label: "Платежей", value: data.paymentsCount },
-        { label: "Учеников всего", value: data.studentsCount },
-        { label: "Должников", value: data.debtorsCount },
+        { label: t.statCollected, value: data.totalCollected },
+        { label: t.statCash, value: data.cashTotal },
+        { label: t.statCard, value: data.cardTotal },
+        { label: t.statPayments, value: data.paymentsCount },
+        { label: t.statStudents, value: data.studentsCount },
+        { label: t.statDebtors, value: data.debtorsCount },
       ]
     : [];
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-slate-900">Отчёты</h2>
+        <h2 className="text-lg font-semibold text-slate-900">{t.title}</h2>
         <select
           value={periodMonth}
           onChange={(e) => setPeriodMonth(e.target.value)}
@@ -62,7 +118,7 @@ export default function ReportsPage() {
         </select>
       </div>
 
-      {isLoading && <p className="text-slate-500">Загрузка…</p>}
+      {isLoading && <p className="text-slate-500">{c.loading}</p>}
       {data && (
         <div className="grid grid-cols-2 gap-3">
           {stats.map((stat) => (
@@ -78,7 +134,7 @@ export default function ReportsPage() {
         {links.map((link) => (
           <li key={link.to}>
             <Link to={link.to} className="block px-4 py-4 text-slate-800 active:bg-slate-50">
-              {link.label}
+              {t[link.labelKey] as string}
             </Link>
           </li>
         ))}

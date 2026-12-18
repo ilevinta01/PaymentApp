@@ -4,8 +4,32 @@ import { useMutation } from "@tanstack/react-query";
 import { Role } from "@oplata/shared";
 import { errorCode, errorMessage, login } from "../api/auth";
 import { useAuthStore } from "../store/auth.store";
+import { useT } from "../i18n";
+import { common } from "../i18n/common";
+import LangSwitch from "../components/LangSwitch";
+
+const ru = {
+  title: "Оплата",
+  subtitle: "Учёт платежей детского центра",
+  loginFailed: "Не удалось войти. Проверьте email и пароль.",
+  recover: "Восстановить пароль по email →",
+  signingIn: "Входим…",
+  signIn: "Войти",
+  forgot: "Забыли пароль?",
+};
+const ro: typeof ru = {
+  title: "Plată",
+  subtitle: "Evidența plăților centrului pentru copii",
+  loginFailed: "Autentificarea a eșuat. Verificați email-ul și parola.",
+  recover: "Recuperați parola prin email →",
+  signingIn: "Se autentifică…",
+  signIn: "Autentificare",
+  forgot: "Ați uitat parola?",
+};
 
 export default function LoginPage() {
+  const t = useT({ ru, ro });
+  const c = useT(common);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const setAuth = useAuthStore((s) => s.setAuth);
@@ -29,14 +53,15 @@ export default function LoginPage() {
           e.preventDefault();
           mutation.mutate();
         }}
-        className="w-full max-w-sm bg-white rounded-xl shadow p-6 space-y-4"
+        className="relative w-full max-w-sm bg-white rounded-xl shadow p-6 space-y-4"
       >
+        <LangSwitch className="absolute top-3 right-3" />
         <div>
-          <h1 className="text-xl font-semibold text-slate-900">Оплата</h1>
-          <p className="text-sm text-slate-500">Учёт платежей детского центра</p>
+          <h1 className="text-xl font-semibold text-slate-900">{t.title}</h1>
+          <p className="text-sm text-slate-500">{t.subtitle}</p>
         </div>
         <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Email</label>
+          <label className="block text-sm font-medium text-slate-700 mb-1">{c.email}</label>
           <input
             type="email"
             required
@@ -46,7 +71,7 @@ export default function LoginPage() {
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Пароль</label>
+          <label className="block text-sm font-medium text-slate-700 mb-1">{c.password}</label>
           <input
             type="password"
             required
@@ -57,15 +82,13 @@ export default function LoginPage() {
         </div>
         {mutation.isError && (
           <div className="space-y-1">
-            <p className="text-sm text-red-600">
-              {errorMessage(mutation.error, "Не удалось войти. Проверьте email и пароль.")}
-            </p>
+            <p className="text-sm text-red-600">{errorMessage(mutation.error, t.loginFailed)}</p>
             {needsRecovery && (
               <Link
                 to={`/forgot-password?email=${encodeURIComponent(email)}`}
                 className="text-sm font-medium text-indigo-600"
               >
-                Восстановить пароль по email →
+                {t.recover}
               </Link>
             )}
           </div>
@@ -75,11 +98,11 @@ export default function LoginPage() {
           disabled={mutation.isPending}
           className="w-full rounded-lg bg-indigo-600 text-white py-2 font-medium hover:bg-indigo-700 disabled:opacity-60"
         >
-          {mutation.isPending ? "Входим…" : "Войти"}
+          {mutation.isPending ? t.signingIn : t.signIn}
         </button>
         <div className="text-center">
           <Link to="/forgot-password" className="text-sm text-slate-500 hover:text-indigo-600">
-            Забыли пароль?
+            {t.forgot}
           </Link>
         </div>
       </form>

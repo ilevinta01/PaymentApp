@@ -9,12 +9,69 @@ import { getTenantSettings } from "../../api/tenantSettings";
 import { useBasePath } from "../../hooks/useBasePath";
 import { useAuthStore } from "../../store/auth.store";
 import GroupScheduleEditor from "../../components/GroupScheduleEditor";
+import { useT } from "../../i18n";
 
-const STATUS_LABELS: Record<StudentStatus, string> = {
-  [StudentStatus.ACTIVE]: "Активен",
-  [StudentStatus.SICK]: "Болезнь",
-  [StudentStatus.VACATION]: "Отпуск",
-  [StudentStatus.PAUSE]: "Перерыв",
+const ru = {
+  statuses: {
+    [StudentStatus.ACTIVE]: "Активен",
+    [StudentStatus.SICK]: "Болезнь",
+    [StudentStatus.VACATION]: "Отпуск",
+    [StudentStatus.PAUSE]: "Перерыв",
+  } as Record<StudentStatus, string>,
+  chooseTeachers: "Выберите преподавателя (можно несколько)",
+  noTeachers: "Преподавателей пока нет",
+  done: "Готово",
+  paid: "Оплачено",
+  unpaid: "Не оплачено",
+  move: "Перевести",
+  delete: "Удалить",
+  confirmDeleteStudent: (name: string) => `Удалить ученика «${name}»? Это действие необратимо.`,
+  toWhichGroup: "В какую группу?",
+  moveError: "Не удалось перевести ученика.",
+  deleteStudentError: "Не удалось удалить ученика.",
+  loading: "Загрузка…",
+  addStudent: "+ Добавить ученика",
+  color: "Цвет",
+  save: "Сохранить",
+  saveError: "Не удалось сохранить изменения.",
+  teachers: "Преподаватели",
+  saveTeachers: "Сохранить преподавателей",
+  confirmDeleteGroup: (name: string) => `Удалить группу «${name}»?`,
+  deleteGroup: "Удалить группу",
+  deleteGroupError: "Не удалось удалить группу — возможно, в ней ещё остались ученики.",
+  perMonth: "/ мес",
+  noStudents: "В группе пока нет учеников",
+};
+const ro: typeof ru = {
+  statuses: {
+    [StudentStatus.ACTIVE]: "Activ",
+    [StudentStatus.SICK]: "Boală",
+    [StudentStatus.VACATION]: "Concediu",
+    [StudentStatus.PAUSE]: "Pauză",
+  } as Record<StudentStatus, string>,
+  chooseTeachers: "Alegeți profesorul (puteți alege mai mulți)",
+  noTeachers: "Nu există încă profesori",
+  done: "Gata",
+  paid: "Plătit",
+  unpaid: "Neplătit",
+  move: "Transferă",
+  delete: "Șterge",
+  confirmDeleteStudent: (name: string) => `Ștergeți elevul „${name}”? Această acțiune este ireversibilă.`,
+  toWhichGroup: "În ce grupă?",
+  moveError: "Nu s-a putut transfera elevul.",
+  deleteStudentError: "Nu s-a putut șterge elevul.",
+  loading: "Se încarcă…",
+  addStudent: "+ Adaugă elev",
+  color: "Culoare",
+  save: "Salvează",
+  saveError: "Nu s-au putut salva modificările.",
+  teachers: "Profesori",
+  saveTeachers: "Salvează profesorii",
+  confirmDeleteGroup: (name: string) => `Ștergeți grupa „${name}”?`,
+  deleteGroup: "Șterge grupa",
+  deleteGroupError: "Nu s-a putut șterge grupa — poate că mai are elevi.",
+  perMonth: "/ lună",
+  noStudents: "Grupa nu are încă elevi",
 };
 
 function TeachersDropdown({
@@ -26,6 +83,7 @@ function TeachersDropdown({
   selectedIds: string[];
   onChange: (ids: string[]) => void;
 }) {
+  const tr = useT({ ru, ro });
   const [open, setOpen] = useState(false);
   const selectedNames = teachers.filter((t) => selectedIds.includes(t.id)).map((t) => t.fullName);
 
@@ -37,7 +95,7 @@ function TeachersDropdown({
         className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-300 px-3 py-2 text-left text-sm"
       >
         <span className={selectedNames.length ? "text-slate-800" : "text-slate-400"}>
-          {selectedNames.length ? selectedNames.join(", ") : "Выберите преподавателя (можно несколько)"}
+          {selectedNames.length ? selectedNames.join(", ") : tr.chooseTeachers}
         </span>
         <span className="text-slate-400">{open ? "▲" : "▼"}</span>
       </button>
@@ -56,13 +114,13 @@ function TeachersDropdown({
               {t.fullName}
             </label>
           ))}
-          {teachers.length === 0 && <p className="px-2 py-2 text-sm text-slate-400">Преподавателей пока нет</p>}
+          {teachers.length === 0 && <p className="px-2 py-2 text-sm text-slate-400">{tr.noTeachers}</p>}
           <button
             type="button"
             onClick={() => setOpen(false)}
             className="mt-1 w-full rounded-lg bg-slate-100 py-1.5 text-sm font-medium text-slate-700"
           >
-            Готово
+            {tr.done}
           </button>
         </div>
       )}
@@ -81,6 +139,7 @@ function StudentRow({
   basePath: string;
   onChanged: () => void;
 }) {
+  const t = useT({ ru, ro });
   const [moving, setMoving] = useState(false);
   const [targetGroupId, setTargetGroupId] = useState("");
 
@@ -108,24 +167,24 @@ function StudentRow({
             student.isPaidCurrentMonth ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"
           }`}
         >
-          {student.isPaidCurrentMonth ? "Оплачено" : "Не оплачено"}
+          {student.isPaidCurrentMonth ? t.paid : t.unpaid}
         </span>
         {student.status !== StudentStatus.ACTIVE && (
           <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-700">
-            {STATUS_LABELS[student.status]}
+            {t.statuses[student.status]}
           </span>
         )}
         <button onClick={() => setMoving((v) => !v)} className="text-sm font-medium text-[var(--brand-primary)]">
-          Перевести
+          {t.move}
         </button>
         <button
           onClick={() => {
-            if (confirm(`Удалить ученика «${student.fullName}»? Это действие необратимо.`)) deleteMutation.mutate();
+            if (confirm(t.confirmDeleteStudent(student.fullName))) deleteMutation.mutate();
           }}
           disabled={deleteMutation.isPending}
           className="text-sm font-medium text-red-600"
         >
-          Удалить
+          {t.delete}
         </button>
       </div>
       {moving && (
@@ -135,7 +194,7 @@ function StudentRow({
             onChange={(e) => setTargetGroupId(e.target.value)}
             className="flex-1 rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
           >
-            <option value="">В какую группу?</option>
+            <option value="">{t.toWhichGroup}</option>
             {groups
               .filter((g) => g.id !== student.groupId)
               .map((g) => (
@@ -149,15 +208,15 @@ function StudentRow({
             disabled={!targetGroupId || moveMutation.isPending}
             className="rounded-lg bg-[var(--brand-primary)] px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
           >
-            Готово
+            {t.done}
           </button>
         </div>
       )}
-      {moveMutation.isError && <p className="mt-1 text-sm text-red-600">Не удалось перевести ученика.</p>}
+      {moveMutation.isError && <p className="mt-1 text-sm text-red-600">{t.moveError}</p>}
       {deleteMutation.isError && (
         <p className="mt-1 text-sm text-red-600">
           {(deleteMutation.error as { response?: { data?: { message?: string } } })?.response?.data?.message ??
-            "Не удалось удалить ученика."}
+            t.deleteStudentError}
         </p>
       )}
     </li>
@@ -165,6 +224,7 @@ function StudentRow({
 }
 
 export default function GroupDetailPage() {
+  const t = useT({ ru, ro });
   const { groupId } = useParams<{ groupId: string }>();
   const basePath = useBasePath();
   const navigate = useNavigate();
@@ -215,7 +275,7 @@ export default function GroupDetailPage() {
     onSuccess: () => navigate(`${basePath}/groups`),
   });
 
-  if (!group) return <p className="text-slate-500">Загрузка…</p>;
+  if (!group) return <p className="text-slate-500">{t.loading}</p>;
 
   return (
     <div className="space-y-4">
@@ -223,7 +283,7 @@ export default function GroupDetailPage() {
         <h2 className="text-lg font-semibold text-slate-900">{group.name}</h2>
         {isAdmin && (
           <Link to={`/admin/students/new?groupId=${groupId}`} className="text-sm font-medium text-[var(--brand-primary)]">
-            + Добавить ученика
+            {t.addStudent}
           </Link>
         )}
       </div>
@@ -245,7 +305,7 @@ export default function GroupDetailPage() {
             />
             {settings?.isScheduleEnabled && (
               <label className="flex items-center gap-2 rounded-lg border border-slate-300 px-2 py-1 text-sm text-slate-600">
-                Цвет
+                {t.color}
                 <input
                   type="color"
                   value={color}
@@ -259,20 +319,20 @@ export default function GroupDetailPage() {
               disabled={saveMutation.isPending || !name.trim()}
               className="rounded-lg bg-[var(--brand-primary)] px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
             >
-              Сохранить
+              {t.save}
             </button>
           </div>
-          {saveMutation.isError && <p className="text-sm text-red-600">Не удалось сохранить изменения.</p>}
+          {saveMutation.isError && <p className="text-sm text-red-600">{t.saveError}</p>}
 
           <div className="space-y-2">
-            <p className="text-sm font-medium text-slate-700">Преподаватели</p>
+            <p className="text-sm font-medium text-slate-700">{t.teachers}</p>
             <TeachersDropdown teachers={teachers} selectedIds={teacherIds} onChange={setTeacherIds} />
             <button
               onClick={() => teachersMutation.mutate()}
               disabled={teachersMutation.isPending}
               className="rounded-lg bg-[var(--brand-primary)] px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
             >
-              Сохранить преподавателей
+              {t.saveTeachers}
             </button>
           </div>
 
@@ -281,25 +341,25 @@ export default function GroupDetailPage() {
           <div className="border-t border-slate-100 pt-3">
             <button
               onClick={() => {
-                if (confirm(`Удалить группу «${group.name}»?`)) deleteMutation.mutate();
+                if (confirm(t.confirmDeleteGroup(group.name))) deleteMutation.mutate();
               }}
               disabled={deleteMutation.isPending}
               className="text-sm font-medium text-red-600"
             >
-              Удалить группу
+              {t.deleteGroup}
             </button>
             {deleteMutation.isError && (
               <p className="mt-1 text-sm text-red-600">
-                Не удалось удалить группу — возможно, в ней ещё остались ученики.
+                {t.deleteGroupError}
               </p>
             )}
           </div>
         </div>
       ) : (
-        <p className="text-sm text-slate-500">{group.monthlyPrice} / мес</p>
+        <p className="text-sm text-slate-500">{group.monthlyPrice} {t.perMonth}</p>
       )}
 
-      {isLoading && <p className="text-slate-500">Загрузка…</p>}
+      {isLoading && <p className="text-slate-500">{t.loading}</p>}
       <ul className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">
         {students?.map((student) =>
           isAdmin ? (
@@ -322,13 +382,13 @@ export default function GroupDetailPage() {
                     student.isPaidCurrentMonth ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"
                   }`}
                 >
-                  {student.isPaidCurrentMonth ? "Оплачено" : "Не оплачено"}
+                  {student.isPaidCurrentMonth ? t.paid : t.unpaid}
                 </span>
               </Link>
             </li>
           ),
         )}
-        {students?.length === 0 && <li className="px-4 py-4 text-slate-500">В группе пока нет учеников</li>}
+        {students?.length === 0 && <li className="px-4 py-4 text-slate-500">{t.noStudents}</li>}
       </ul>
     </div>
   );

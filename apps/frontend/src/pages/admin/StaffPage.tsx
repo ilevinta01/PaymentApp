@@ -5,6 +5,86 @@ import { createStaff, getStaff, sendStaffAccessLink, setStaffActive, updateStaff
 import { getGroups } from "../../api/groups";
 import { getTenantSettings } from "../../api/tenantSettings";
 import TelegramChatPicker from "../../components/TelegramChatPicker";
+import { useT } from "../../i18n";
+
+const ru = {
+  noGroups: "Групп пока нет",
+  pendingEmail: "Ожидает подтверждения email — вход пока невозможен",
+  locked: "Заблокирован после 3 неверных паролей — нужно восстановление",
+  resendInvite: "Отправить приглашение ещё раз",
+  sendNewPasswordLink: "Отправить ссылку для нового пароля",
+  mailSent: "Письмо отправлено.",
+  mailNotSent: "Письмо не отправилось. Проверьте почтовые настройки сервера.",
+  roleAdmin: "Супер-Админ",
+  roleTeacher: "Преподаватель",
+  deactivate: "Деактивировать",
+  activate: "Активировать",
+  groupsList: (names: string) => `Группы: ${names}`,
+  noGroupsAssigned: "Группы не назначены",
+  edit: "Изменить",
+  save: "Сохранить",
+  cancel: "Отмена",
+  rateLabel: "Ставка за индивидуальное (в час):",
+  telegramLinked: "Telegram привязан",
+  findChat: "Найти чат",
+  emptyHint:
+    "Пока никто не писал боту. Попросите сотрудника найти бота и отправить ему /start, затем нажмите ещё раз.",
+  adminTelegram: "Telegram для уведомлений об отменённых занятиях (когда отменяет преподаватель):",
+  linked: "привязан",
+  title: "Сотрудники",
+  fullNamePh: "ФИО",
+  emailPh: "Email",
+  phonePh: "Телефон",
+  groupAccess: "Допуск к группам",
+  saving: "Сохраняем…",
+  addStaff: "Добавить сотрудника",
+  passwordNote:
+    "Пароль сотрудник задаёт сам: ему придёт письмо со ссылкой, по которой он подтверждает email и придумывает пароль.",
+  addedInviteSent: (email: string) => `Сотрудник добавлен. Приглашение отправлено на ${email}.`,
+  addedInviteFailed:
+    "Сотрудник добавлен, но письмо не отправилось (проверьте почтовые настройки сервера). Отправьте приглашение ещё раз из списка ниже.",
+  addError: "Не удалось добавить сотрудника.",
+  noStaff: "Сотрудников пока нет",
+};
+const ro: typeof ru = {
+  noGroups: "Încă nu există grupe",
+  pendingEmail: "Așteaptă confirmarea adresei de email — autentificarea nu este încă posibilă",
+  locked: "Blocat după 3 parole greșite — este necesară recuperarea",
+  resendInvite: "Trimite invitația din nou",
+  sendNewPasswordLink: "Trimite linkul pentru o parolă nouă",
+  mailSent: "E-mailul a fost trimis.",
+  mailNotSent: "E-mailul nu a fost trimis. Verificați setările de poștă ale serverului.",
+  roleAdmin: "Super-administrator",
+  roleTeacher: "Profesor",
+  deactivate: "Dezactivează",
+  activate: "Activează",
+  groupsList: (names: string) => `Grupe: ${names}`,
+  noGroupsAssigned: "Nicio grupă atribuită",
+  edit: "Modifică",
+  save: "Salvează",
+  cancel: "Anulează",
+  rateLabel: "Tarif pentru lecția individuală (pe oră):",
+  telegramLinked: "Telegram conectat",
+  findChat: "Găsește chatul",
+  emptyHint:
+    "Încă nimeni nu a scris botului. Rugați angajatul să găsească botul și să îi trimită /start, apoi apăsați din nou.",
+  adminTelegram: "Telegram pentru notificări despre lecțiile anulate (când anulează profesorul):",
+  linked: "conectat",
+  title: "Angajați",
+  fullNamePh: "Nume și prenume",
+  emailPh: "Email",
+  phonePh: "Telefon",
+  groupAccess: "Acces la grupe",
+  saving: "Se salvează…",
+  addStaff: "Adaugă angajat",
+  passwordNote:
+    "Parola o setează angajatul însuși: va primi un e-mail cu un link prin care își confirmă adresa de email și își creează parola.",
+  addedInviteSent: (email: string) => `Angajatul a fost adăugat. Invitația a fost trimisă la ${email}.`,
+  addedInviteFailed:
+    "Angajatul a fost adăugat, dar e-mailul nu a fost trimis (verificați setările de poștă ale serverului). Trimiteți invitația din nou din lista de mai jos.",
+  addError: "Nu s-a putut adăuga angajatul.",
+  noStaff: "Încă nu există angajați",
+};
 
 function GroupCheckboxes({
   groups,
@@ -15,6 +95,7 @@ function GroupCheckboxes({
   selected: string[];
   onChange: (groupIds: string[]) => void;
 }) {
+  const t = useT({ ru, ro });
   const toggle = (groupId: string) => {
     onChange(selected.includes(groupId) ? selected.filter((id) => id !== groupId) : [...selected, groupId]);
   };
@@ -39,7 +120,7 @@ function GroupCheckboxes({
           {group.name}
         </label>
       ))}
-      {groups.length === 0 && <p className="text-sm text-slate-500">Групп пока нет</p>}
+      {groups.length === 0 && <p className="text-sm text-slate-500">{t.noGroups}</p>}
     </div>
   );
 }
@@ -55,6 +136,7 @@ function StaffRow({
   showIndividualLessonRate: boolean;
   onChanged: () => void;
 }) {
+  const t = useT({ ru, ro });
   const [editingGroups, setEditingGroups] = useState(false);
   const [groupIds, setGroupIds] = useState<string[]>(member.groupIds ?? []);
   const [rate, setRate] = useState(member.individualLessonRate ?? "");
@@ -98,10 +180,10 @@ function StaffRow({
           <p className="text-sm text-slate-500">{member.email}</p>
           {member.phone && <p className="text-sm text-slate-500">{member.phone}</p>}
           {member.emailVerified === false && (
-            <p className="text-xs text-amber-600">Ожидает подтверждения email — вход пока невозможен</p>
+            <p className="text-xs text-amber-600">{t.pendingEmail}</p>
           )}
           {member.isLocked && (
-            <p className="text-xs text-red-600">Заблокирован после 3 неверных паролей — нужно восстановление</p>
+            <p className="text-xs text-red-600">{t.locked}</p>
           )}
           {needsLink && member.isActive && (
             <div>
@@ -110,13 +192,11 @@ function StaffRow({
                 disabled={accessLinkMutation.isPending}
                 className="text-xs font-medium text-[var(--brand-primary)] disabled:opacity-60"
               >
-                {member.emailVerified === false ? "Отправить приглашение ещё раз" : "Отправить ссылку для нового пароля"}
+                {member.emailVerified === false ? t.resendInvite : t.sendNewPasswordLink}
               </button>
               {accessLinkMutation.isSuccess && (
                 <p className={`text-xs ${accessLinkMutation.data.sent ? "text-emerald-600" : "text-red-600"}`}>
-                  {accessLinkMutation.data.sent
-                    ? "Письмо отправлено."
-                    : "Письмо не отправилось. Проверьте почтовые настройки сервера."}
+                  {accessLinkMutation.data.sent ? t.mailSent : t.mailNotSent}
                 </p>
               )}
             </div>
@@ -124,13 +204,13 @@ function StaffRow({
         </div>
         <div className="flex flex-col items-end gap-1">
           <span className="text-sm text-slate-500">
-            {member.role === Role.SUPER_ADMIN ? "Супер-Админ" : "Преподаватель"}
+            {member.role === Role.SUPER_ADMIN ? t.roleAdmin : t.roleTeacher}
           </span>
           <button
             onClick={() => activeMutation.mutate()}
             className={`text-xs font-medium ${member.isActive ? "text-red-600" : "text-emerald-600"}`}
           >
-            {member.isActive ? "Деактивировать" : "Активировать"}
+            {member.isActive ? t.deactivate : t.activate}
           </button>
         </div>
       </div>
@@ -140,13 +220,13 @@ function StaffRow({
           {!editingGroups ? (
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm text-slate-600">
-                {assignedNames.length > 0 ? `Группы: ${assignedNames.join(", ")}` : "Группы не назначены"}
+                {assignedNames.length > 0 ? t.groupsList(assignedNames.join(", ")) : t.noGroupsAssigned}
               </p>
               <button
                 onClick={() => setEditingGroups(true)}
                 className="text-sm font-medium text-[var(--brand-primary)]"
               >
-                Изменить
+                {t.edit}
               </button>
             </div>
           ) : (
@@ -158,7 +238,7 @@ function StaffRow({
                   disabled={groupsMutation.isPending}
                   className="rounded-lg bg-[var(--brand-primary)] px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
                 >
-                  Сохранить
+                  {t.save}
                 </button>
                 <button
                   onClick={() => {
@@ -167,7 +247,7 @@ function StaffRow({
                   }}
                   className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-600"
                 >
-                  Отмена
+                  {t.cancel}
                 </button>
               </div>
             </div>
@@ -175,7 +255,7 @@ function StaffRow({
 
           {showIndividualLessonRate && (
             <div className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 p-3">
-              <label className="text-sm text-slate-600">Ставка за индивидуальное (в час):</label>
+              <label className="text-sm text-slate-600">{t.rateLabel}</label>
               <input
                 type="number"
                 min={0}
@@ -189,15 +269,15 @@ function StaffRow({
                 disabled={rateMutation.isPending}
                 className="rounded-lg bg-[var(--brand-primary)] px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
               >
-                Сохранить
+                {t.save}
               </button>
               {member.telegramChatId ? (
-                <span className="text-sm text-emerald-600">Telegram привязан</span>
+                <span className="text-sm text-emerald-600">{t.telegramLinked}</span>
               ) : (
                 <TelegramChatPicker
                   onSelect={(chatId) => telegramMutation.mutate(chatId)}
-                  label="Найти чат"
-                  emptyHint="Пока никто не писал боту. Попросите сотрудника найти бота и отправить ему /start, затем нажмите ещё раз."
+                  label={t.findChat}
+                  emptyHint={t.emptyHint}
                 />
               )}
             </div>
@@ -208,15 +288,15 @@ function StaffRow({
       {member.role === Role.SUPER_ADMIN && showIndividualLessonRate && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 p-3">
           <span className="text-sm text-slate-600">
-            Telegram для уведомлений об отменённых занятиях (когда отменяет преподаватель):
+            {t.adminTelegram}
           </span>
           {member.telegramChatId ? (
-            <span className="text-sm text-emerald-600">привязан</span>
+            <span className="text-sm text-emerald-600">{t.linked}</span>
           ) : (
             <TelegramChatPicker
               onSelect={(chatId) => telegramMutation.mutate(chatId)}
-              label="Найти чат"
-              emptyHint="Пока никто не писал боту. Попросите сотрудника найти бота и отправить ему /start, затем нажмите ещё раз."
+              label={t.findChat}
+              emptyHint={t.emptyHint}
             />
           )}
         </div>
@@ -226,6 +306,7 @@ function StaffRow({
 }
 
 export default function StaffPage() {
+  const t = useT({ ru, ro });
   const queryClient = useQueryClient();
   const { data: staff } = useQuery({ queryKey: ["staff"], queryFn: getStaff });
   const { data: groups } = useQuery({ queryKey: ["groups"], queryFn: getGroups });
@@ -254,7 +335,7 @@ export default function StaffPage() {
 
   return (
     <div className="space-y-6">
-      <h2 className="text-lg font-semibold text-slate-900">Сотрудники</h2>
+      <h2 className="text-lg font-semibold text-slate-900">{t.title}</h2>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -264,14 +345,14 @@ export default function StaffPage() {
       >
         <div className="flex flex-wrap gap-2">
           <input
-            placeholder="ФИО"
+            placeholder={t.fullNamePh}
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             required
             className="min-w-[160px] flex-1 rounded-lg border border-slate-300 px-3 py-2"
           />
           <input
-            placeholder="Email"
+            placeholder={t.emailPh}
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -281,7 +362,7 @@ export default function StaffPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           <input
-            placeholder="Телефон"
+            placeholder={t.phonePh}
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             className="min-w-[160px] flex-1 rounded-lg border border-slate-300 px-3 py-2"
@@ -291,13 +372,13 @@ export default function StaffPage() {
             onChange={(e) => setRole(e.target.value as Role)}
             className="rounded-lg border border-slate-300 px-3 py-2"
           >
-            <option value={Role.TEACHER}>Преподаватель</option>
-            <option value={Role.SUPER_ADMIN}>Супер-Админ</option>
+            <option value={Role.TEACHER}>{t.roleTeacher}</option>
+            <option value={Role.SUPER_ADMIN}>{t.roleAdmin}</option>
           </select>
         </div>
         {role === Role.TEACHER && (
           <div className="space-y-1">
-            <p className="text-sm text-slate-600">Допуск к группам</p>
+            <p className="text-sm text-slate-600">{t.groupAccess}</p>
             <GroupCheckboxes groups={groups ?? []} selected={groupIds} onChange={setGroupIds} />
           </div>
         )}
@@ -305,24 +386,22 @@ export default function StaffPage() {
           disabled={mutation.isPending}
           className="w-full rounded-lg bg-[var(--brand-primary)] py-2.5 font-medium text-white disabled:opacity-60 sm:w-auto sm:px-4"
         >
-          {mutation.isPending ? "Сохраняем…" : "Добавить сотрудника"}
+          {mutation.isPending ? t.saving : t.addStaff}
         </button>
         <p className="text-xs text-slate-500">
-          Пароль сотрудник задаёт сам: ему придёт письмо со ссылкой, по которой он подтверждает email и придумывает
-          пароль.
+          {t.passwordNote}
         </p>
         {mutation.isSuccess && mutation.data.inviteSent && (
           <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">
-            Сотрудник добавлен. Приглашение отправлено на {mutation.data.email}.
+            {t.addedInviteSent(mutation.data.email)}
           </p>
         )}
         {mutation.isSuccess && !mutation.data.inviteSent && (
           <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-700">
-            Сотрудник добавлен, но письмо не отправилось (проверьте почтовые настройки сервера). Отправьте
-            приглашение ещё раз из списка ниже.
+            {t.addedInviteFailed}
           </p>
         )}
-        {mutation.isError && <p className="text-sm text-red-600">Не удалось добавить сотрудника.</p>}
+        {mutation.isError && <p className="text-sm text-red-600">{t.addError}</p>}
       </form>
 
       <ul className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">
@@ -335,7 +414,7 @@ export default function StaffPage() {
             onChanged={invalidateStaff}
           />
         ))}
-        {staff?.length === 0 && <li className="px-4 py-4 text-slate-500">Сотрудников пока нет</li>}
+        {staff?.length === 0 && <li className="px-4 py-4 text-slate-500">{t.noStaff}</li>}
       </ul>
     </div>
   );

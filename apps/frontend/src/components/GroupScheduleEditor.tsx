@@ -3,8 +3,27 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { GroupDto } from "@oplata/shared";
 import { addScheduleSlot, removeScheduleSlot, updateScheduleSlot } from "../api/groups";
 import { getRooms } from "../api/rooms";
+import { useT } from "../i18n";
 
-const DAY_LABELS = ["Воскресенье", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"];
+// Индекс = dayOfWeek по конвенции JS Date.getDay() (0 = вс).
+const ru = {
+  days: ["Воскресенье", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"],
+  title: "Расписание группы",
+  noRoom: "Без зала",
+  saving: "Сохраняем…",
+  save: "Сохранить расписание",
+  error: "Не удалось сохранить расписание.",
+  saved: "Расписание сохранено.",
+};
+const ro: typeof ru = {
+  days: ["Duminică", "Luni", "Marți", "Miercuri", "Joi", "Vineri", "Sâmbătă"],
+  title: "Orarul grupei",
+  noRoom: "Fără sală",
+  saving: "Se salvează…",
+  save: "Salvează orarul",
+  error: "Nu s-a putut salva orarul.",
+  saved: "Orarul a fost salvat.",
+};
 // Отображаем неделю с понедельника — привычнее для восприятия, чем начиная с воскресенья,
 // хотя внутри dayOfWeek хранится по конвенции JS Date.getDay() (0 = вс).
 const DISPLAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -29,6 +48,7 @@ function buildInitialState(group: GroupDto): Record<number, DayState> {
 }
 
 export default function GroupScheduleEditor({ group, onChanged }: { group: GroupDto; onChanged: () => void }) {
+  const t = useT({ ru, ro });
   const [days, setDays] = useState<Record<number, DayState>>(() => buildInitialState(group));
   const { data: rooms } = useQuery({ queryKey: ["rooms"], queryFn: getRooms });
 
@@ -68,7 +88,7 @@ export default function GroupScheduleEditor({ group, onChanged }: { group: Group
 
   return (
     <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
-      <p className="text-sm font-medium text-slate-700">Расписание группы</p>
+      <p className="text-sm font-medium text-slate-700">{t.title}</p>
       <ul className="space-y-2">
         {DISPLAY_ORDER.map((day) => {
           const state = days[day];
@@ -81,7 +101,7 @@ export default function GroupScheduleEditor({ group, onChanged }: { group: Group
                   onChange={(e) => setDay(day, { checked: e.target.checked })}
                   className="h-4 w-4"
                 />
-                {DAY_LABELS[day]}
+                {t.days[day]}
               </label>
               {state.checked && (
                 <div className="ml-6 flex flex-wrap items-center gap-2">
@@ -104,7 +124,7 @@ export default function GroupScheduleEditor({ group, onChanged }: { group: Group
                       onChange={(e) => setDay(day, { roomId: e.target.value })}
                       className="rounded-lg border border-slate-300 px-2 py-1.5 text-sm text-slate-600"
                     >
-                      <option value="">Без зала</option>
+                      <option value="">{t.noRoom}</option>
                       {rooms.map((room) => (
                         <option key={room.id} value={room.id}>
                           {room.name}
@@ -123,10 +143,10 @@ export default function GroupScheduleEditor({ group, onChanged }: { group: Group
         disabled={saveMutation.isPending}
         className="w-full rounded-lg bg-[var(--brand-primary)] px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
       >
-        {saveMutation.isPending ? "Сохраняем…" : "Сохранить расписание"}
+        {saveMutation.isPending ? t.saving : t.save}
       </button>
-      {saveMutation.isError && <p className="text-sm text-red-600">Не удалось сохранить расписание.</p>}
-      {saveMutation.isSuccess && <p className="text-sm text-emerald-600">Расписание сохранено.</p>}
+      {saveMutation.isError && <p className="text-sm text-red-600">{t.error}</p>}
+      {saveMutation.isSuccess && <p className="text-sm text-emerald-600">{t.saved}</p>}
     </div>
   );
 }

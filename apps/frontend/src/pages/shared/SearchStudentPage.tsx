@@ -5,8 +5,25 @@ import { Role } from "@oplata/shared";
 import { getStudents } from "../../api/students";
 import { useBasePath } from "../../hooks/useBasePath";
 import { useAuthStore } from "../../store/auth.store";
+import { useT } from "../../i18n";
+import { common } from "../../i18n/common";
+
+const ru = {
+  addStudent: "+ Добавить ученика",
+  placeholder: "Введите имя или фамилию…",
+  searching: "Ищем…",
+  notFound: "Ничего не найдено",
+};
+const ro: typeof ru = {
+  addStudent: "+ Adaugă elev",
+  placeholder: "Introduceți prenumele sau numele…",
+  searching: "Se caută…",
+  notFound: "Nu s-a găsit nimic",
+};
 
 export default function SearchStudentPage() {
+  const t = useT({ ru, ro });
+  const c = useT(common);
   const basePath = useBasePath();
   const isAdmin = useAuthStore((s) => s.user?.role) === Role.SUPER_ADMIN;
   const [query, setQuery] = useState("");
@@ -21,21 +38,21 @@ export default function SearchStudentPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-slate-900">Ученики</h2>
+        <h2 className="text-lg font-semibold text-slate-900">{c.students}</h2>
         {isAdmin && (
           <Link to="/admin/students/new" className="text-sm font-medium text-[var(--brand-primary)]">
-            + Добавить ученика
+            {t.addStudent}
           </Link>
         )}
       </div>
       <input
         autoFocus
-        placeholder="Введите имя или фамилию…"
+        placeholder={t.placeholder}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         className="w-full rounded-lg border border-slate-300 px-4 py-3 text-base"
       />
-      {trimmed.length >= 2 && isFetching && <p className="text-slate-500">Ищем…</p>}
+      {trimmed.length >= 2 && isFetching && <p className="text-slate-500">{t.searching}</p>}
       <ul className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">
         {students?.map((student) => (
           <li key={student.id}>
@@ -49,7 +66,7 @@ export default function SearchStudentPage() {
           </li>
         ))}
         {trimmed.length >= 2 && students?.length === 0 && !isFetching && (
-          <li className="px-4 py-4 text-slate-500">Ничего не найдено</li>
+          <li className="px-4 py-4 text-slate-500">{t.notFound}</li>
         )}
       </ul>
     </div>

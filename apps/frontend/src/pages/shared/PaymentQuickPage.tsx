@@ -7,16 +7,82 @@ import { createPayment } from "../../api/payments";
 import { getIndividualLessonsForStudent, markIndividualLessonParticipantPaid } from "../../api/individualLessons";
 import { getTenantSettings } from "../../api/tenantSettings";
 import { useAuthStore } from "../../store/auth.store";
+import { useT, useLang, localeOf } from "../../i18n";
+import { common } from "../../i18n/common";
 
 type Mode = "search" | "groups";
 
-const KIND_LABEL: Record<BalanceTransactionDto["kind"], string> = {
-  DEPOSIT: "Пополнение",
-  GROUP_CONSUMPTION: "Списание за месяц",
-  INDIVIDUAL_CONSUMPTION: "Списание за индивидуальное",
+const ru = {
+  kind: {
+    DEPOSIT: "Пополнение",
+    GROUP_CONSUMPTION: "Списание за месяц",
+    INDIVIDUAL_CONSUMPTION: "Списание за индивидуальное",
+  } as Record<BalanceTransactionDto["kind"], string>,
+  paid: "Оплачено",
+  unpaid: "Не оплачено",
+  unpaidIndividual: "Неоплаченные индивидуальные занятия",
+  upcoming: "предстоит",
+  past: "прошло",
+  fromBalance: "С баланса",
+  balanceTitle: "Баланс (аванс)",
+  hideHistory: "Скрыть историю",
+  history: "История",
+  depositPlaceholder: "Сумма пополнения",
+  topUpPending: "Пополняем…",
+  topUp: "Пополнить",
+  topUpError: "Не удалось пополнить баланс.",
+  topUpOk: "Баланс пополнен.",
+  emptyHistory: "Пока пусто",
+  perMonth: "мес",
+  alreadyPaid: "Уже оплачено за текущий месяц.",
+  fixedAmount: "Фиксированная сумма:",
+  payError: "Не удалось записать оплату.",
+  paySuccess: "Оплата записана. Можно выбрать следующего ученика.",
+  title: "Оплата",
+  searchByName: "Поиск по имени",
+  byGroups: "По группам",
+  namePlaceholder: "Введите имя ученика…",
+  nobody: "Никого не найдено",
+  chooseGroup: "Выберите группу",
+  noStudents: "В группе нет учеников",
+};
+const ro: typeof ru = {
+  kind: {
+    DEPOSIT: "Alimentare",
+    GROUP_CONSUMPTION: "Debitare pentru lună",
+    INDIVIDUAL_CONSUMPTION: "Debitare pentru lecție individuală",
+  },
+  paid: "Plătit",
+  unpaid: "Neplătit",
+  unpaidIndividual: "Lecții individuale neplătite",
+  upcoming: "urmează",
+  past: "a avut loc",
+  fromBalance: "Din sold",
+  balanceTitle: "Sold (avans)",
+  hideHistory: "Ascunde istoricul",
+  history: "Istoric",
+  depositPlaceholder: "Suma alimentării",
+  topUpPending: "Se alimentează…",
+  topUp: "Alimentează",
+  topUpError: "Nu s-a putut alimenta soldul.",
+  topUpOk: "Soldul a fost alimentat.",
+  emptyHistory: "Încă nu există nimic",
+  perMonth: "lună",
+  alreadyPaid: "Plata pentru luna curentă a fost deja efectuată.",
+  fixedAmount: "Sumă fixă:",
+  payError: "Nu s-a putut înregistra plata.",
+  paySuccess: "Plata a fost înregistrată. Puteți alege următorul elev.",
+  title: "Plată",
+  searchByName: "Căutare după nume",
+  byGroups: "După grupe",
+  namePlaceholder: "Introduceți numele elevului…",
+  nobody: "Nu a fost găsit nimeni",
+  chooseGroup: "Alegeți grupa",
+  noStudents: "Nu există elevi în grupă",
 };
 
 function StudentRow({ student, onSelect }: { student: StudentDto; onSelect: () => void }) {
+  const t = useT({ ru, ro });
   return (
     <li>
       <button
@@ -29,7 +95,7 @@ function StudentRow({ student, onSelect }: { student: StudentDto; onSelect: () =
             student.isPaidCurrentMonth ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"
           }`}
         >
-          {student.isPaidCurrentMonth ? "Оплачено" : "Не оплачено"}
+          {student.isPaidCurrentMonth ? t.paid : t.unpaid}
         </span>
       </button>
     </li>
@@ -45,6 +111,9 @@ function IndividualLessonsSection({
   isCardEnabled: boolean;
   onStudentUpdated: (s: StudentDto) => void;
 }) {
+  const t = useT({ ru, ro });
+  const c = useT(common);
+  const lang = useLang();
   const queryClient = useQueryClient();
   const { data: lessons } = useQuery({
     queryKey: ["individual-lessons-for-student", student.id],
@@ -70,7 +139,7 @@ function IndividualLessonsSection({
 
   return (
     <div className="space-y-2 border-t border-slate-100 pt-3">
-      <p className="text-sm font-medium text-slate-700">Неоплаченные индивидуальные занятия</p>
+      <p className="text-sm font-medium text-slate-700">{t.unpaidIndividual}</p>
       <ul className="space-y-2">
         {unpaid.map((p) => {
           const isUpcoming = new Date(p.individualLesson.startAt) > new Date();
@@ -80,13 +149,13 @@ function IndividualLessonsSection({
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <p className="text-slate-800">
-                    {new Date(p.individualLesson.startAt).toLocaleString("ru-RU")}
+                    {new Date(p.individualLesson.startAt).toLocaleString(localeOf(lang))}
                     {p.individualLesson.subject ? ` · ${p.individualLesson.subject}` : ""}
                   </p>
                   <p className="text-slate-500">
                     {p.individualLesson.teacherName} ·{" "}
                     <span className={isUpcoming ? "text-amber-600" : "text-slate-500"}>
-                      {isUpcoming ? "предстоит" : "прошло"}
+                      {isUpcoming ? t.upcoming : t.past}
                     </span>{" "}
                     · {p.shareAmount}
                   </p>
@@ -98,7 +167,7 @@ function IndividualLessonsSection({
                   disabled={payMutation.isPending}
                   className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-600"
                 >
-                  Наличные
+                  {c.cash}
                 </button>
                 {isCardEnabled && (
                   <button
@@ -106,7 +175,7 @@ function IndividualLessonsSection({
                     disabled={payMutation.isPending}
                     className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-600"
                   >
-                    Карта
+                    {c.card}
                   </button>
                 )}
                 {canPayFromBalance && (
@@ -115,7 +184,7 @@ function IndividualLessonsSection({
                     disabled={payMutation.isPending}
                     className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-600"
                   >
-                    С баланса
+                    {t.fromBalance}
                   </button>
                 )}
               </div>
@@ -134,6 +203,9 @@ function BalanceSection({
   student: StudentDto;
   onStudentUpdated: (s: StudentDto) => void;
 }) {
+  const t = useT({ ru, ro });
+  const c = useT(common);
+  const lang = useLang();
   const queryClient = useQueryClient();
   const { data: settings } = useQuery({ queryKey: ["tenant-settings"], queryFn: getTenantSettings });
   const [amount, setAmount] = useState("");
@@ -159,9 +231,9 @@ function BalanceSection({
   return (
     <div className="space-y-2 border-t border-slate-100 pt-3">
       <div className="flex items-center justify-between">
-        <p className="text-sm font-medium text-slate-700">Баланс (аванс): {student.balance}</p>
+        <p className="text-sm font-medium text-slate-700">{t.balanceTitle}: {student.balance}</p>
         <button onClick={() => setShowHistory((v) => !v)} className="text-xs font-medium text-[var(--brand-primary)]">
-          {showHistory ? "Скрыть историю" : "История"}
+          {showHistory ? t.hideHistory : t.history}
         </button>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -169,7 +241,7 @@ function BalanceSection({
           type="number"
           min={0.01}
           step="0.01"
-          placeholder="Сумма пополнения"
+          placeholder={t.depositPlaceholder}
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
           className="w-40 rounded-lg border border-slate-300 px-3 py-2 text-sm"
@@ -180,8 +252,8 @@ function BalanceSection({
             onChange={(e) => setMethod(e.target.value as PaymentMethod)}
             className="rounded-lg border border-slate-300 px-2 py-2 text-sm"
           >
-            <option value={PaymentMethod.CASH}>Наличные</option>
-            <option value={PaymentMethod.CARD}>Карта</option>
+            <option value={PaymentMethod.CASH}>{c.cash}</option>
+            <option value={PaymentMethod.CARD}>{c.card}</option>
           </select>
         )}
         <button
@@ -189,27 +261,27 @@ function BalanceSection({
           disabled={mutation.isPending || !amount}
           className="rounded-lg bg-[var(--brand-primary)] px-3 py-2 text-sm font-medium text-white disabled:opacity-60"
         >
-          {mutation.isPending ? "Пополняем…" : "Пополнить"}
+          {mutation.isPending ? t.topUpPending : t.topUp}
         </button>
       </div>
-      {mutation.isError && <p className="text-sm text-red-600">Не удалось пополнить баланс.</p>}
-      {mutation.isSuccess && <p className="rounded-lg bg-emerald-50 p-2 text-sm text-emerald-700">Баланс пополнен.</p>}
+      {mutation.isError && <p className="text-sm text-red-600">{t.topUpError}</p>}
+      {mutation.isSuccess && <p className="rounded-lg bg-emerald-50 p-2 text-sm text-emerald-700">{t.topUpOk}</p>}
       {showHistory && (
         <ul className="divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200 bg-white text-xs">
-          {history?.map((t) => (
-            <li key={t.id} className="flex items-center justify-between gap-2 px-3 py-2">
-              <span className={Number(t.amount) > 0 ? "font-medium text-emerald-600" : "text-slate-600"}>
-                {Number(t.amount) > 0 ? "+" : ""}
-                {t.amount}
+          {history?.map((tx) => (
+            <li key={tx.id} className="flex items-center justify-between gap-2 px-3 py-2">
+              <span className={Number(tx.amount) > 0 ? "font-medium text-emerald-600" : "text-slate-600"}>
+                {Number(tx.amount) > 0 ? "+" : ""}
+                {tx.amount}
               </span>
               <span className="flex-1 px-2 text-slate-500">
-                {KIND_LABEL[t.kind]}
-                {t.note ? ` · ${t.note}` : ""}
+                {t.kind[tx.kind]}
+                {tx.note ? ` · ${tx.note}` : ""}
               </span>
-              <span className="text-slate-400">{new Date(t.createdAt).toLocaleDateString("ru-RU")}</span>
+              <span className="text-slate-400">{new Date(tx.createdAt).toLocaleDateString(localeOf(lang))}</span>
             </li>
           ))}
-          {history?.length === 0 && <li className="px-3 py-2 text-slate-400">Пока пусто</li>}
+          {history?.length === 0 && <li className="px-3 py-2 text-slate-400">{t.emptyHistory}</li>}
         </ul>
       )}
     </div>
@@ -225,8 +297,10 @@ function PaymentForm({
   onDone: () => void;
   onStudentUpdated: (s: StudentDto) => void;
 }) {
+  const t = useT({ ru, ro });
+  const c = useT(common);
   const queryClient = useQueryClient();
-  const isAdmin = useAuthStore((s) => s.user?.role) === Role.SUPER_ADMIN;
+  const isAdmin =useAuthStore((s) => s.user?.role) === Role.SUPER_ADMIN;
   const { data: settings } = useQuery({ queryKey: ["tenant-settings"], queryFn: getTenantSettings });
   const [amount, setAmount] = useState("");
   const enteredAmount = isAdmin ? Number(amount) : Number(student.group?.monthlyPrice ?? 0);
@@ -253,7 +327,7 @@ function PaymentForm({
         <div>
           <p className="font-semibold text-slate-900">{student.fullName}</p>
           <p className="text-sm text-slate-500">
-            {student.group?.name} · {student.group?.monthlyPrice} / мес
+            {student.group?.name} · {student.group?.monthlyPrice} / {t.perMonth}
           </p>
         </div>
         <button onClick={onDone} className="text-sm text-slate-400">
@@ -262,7 +336,7 @@ function PaymentForm({
       </div>
 
       {student.isPaidCurrentMonth ? (
-        <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">Уже оплачено за текущий месяц.</p>
+        <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">{t.alreadyPaid}</p>
       ) : (
         <>
           {isAdmin ? (
@@ -270,13 +344,13 @@ function PaymentForm({
               type="number"
               min={0.01}
               step="0.01"
-              placeholder="Сумма"
+              placeholder={c.amount}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               className="w-full rounded-lg border border-slate-300 px-3 py-2"
             />
           ) : (
-            <p className="text-sm text-slate-500">Фиксированная сумма: {student.group?.monthlyPrice}</p>
+            <p className="text-sm text-slate-500">{t.fixedAmount} {student.group?.monthlyPrice}</p>
           )}
           <div className="flex flex-wrap gap-2">
             <button
@@ -284,7 +358,7 @@ function PaymentForm({
               disabled={mutation.isPending || (isAdmin && !amount)}
               className="flex-1 rounded-lg bg-[var(--brand-primary)] py-2.5 font-medium text-white disabled:opacity-60"
             >
-              {mutation.isPending ? "Сохраняем…" : "Наличные"}
+              {mutation.isPending ? c.saving : c.cash}
             </button>
             {settings?.isCardEnabled && (
               <button
@@ -292,7 +366,7 @@ function PaymentForm({
                 disabled={mutation.isPending || (isAdmin && !amount)}
                 className="flex-1 rounded-lg bg-[var(--brand-primary)] py-2.5 font-medium text-white disabled:opacity-60"
               >
-                {mutation.isPending ? "Сохраняем…" : "Карта"}
+                {mutation.isPending ? c.saving : c.card}
               </button>
             )}
             {canPayFromBalance && (
@@ -301,16 +375,16 @@ function PaymentForm({
                 disabled={mutation.isPending}
                 className="flex-1 rounded-lg border border-[var(--brand-primary)] py-2.5 font-medium text-[var(--brand-primary)] disabled:opacity-60"
               >
-                С баланса
+                {t.fromBalance}
               </button>
             )}
           </div>
-          {mutation.isError && <p className="text-sm text-red-600">Не удалось записать оплату.</p>}
+          {mutation.isError && <p className="text-sm text-red-600">{t.payError}</p>}
         </>
       )}
 
       {mutation.isSuccess && (
-        <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">Оплата записана. Можно выбрать следующего ученика.</p>
+        <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">{t.paySuccess}</p>
       )}
 
       {isAdmin && <BalanceSection student={student} onStudentUpdated={onStudentUpdated} />}
@@ -327,6 +401,7 @@ function PaymentForm({
 }
 
 export default function PaymentQuickPage() {
+  const t = useT({ ru, ro });
   const [mode, setMode] = useState<Mode>("search");
   const [selected, setSelected] = useState<StudentDto | null>(null);
 
@@ -350,7 +425,7 @@ export default function PaymentQuickPage() {
 
   return (
     <div className="space-y-4">
-      <h2 className="text-lg font-semibold text-slate-900">Оплата</h2>
+      <h2 className="text-lg font-semibold text-slate-900">{t.title}</h2>
 
       {selected ? (
         <PaymentForm student={selected} onDone={() => setSelected(null)} onStudentUpdated={setSelected} />
@@ -363,7 +438,7 @@ export default function PaymentQuickPage() {
                 mode === "search" ? "bg-[var(--brand-primary)] text-white" : "border border-slate-300 text-slate-600"
               }`}
             >
-              Поиск по имени
+              {t.searchByName}
             </button>
             <button
               onClick={() => setMode("groups")}
@@ -371,14 +446,14 @@ export default function PaymentQuickPage() {
                 mode === "groups" ? "bg-[var(--brand-primary)] text-white" : "border border-slate-300 text-slate-600"
               }`}
             >
-              По группам
+              {t.byGroups}
             </button>
           </div>
 
           {mode === "search" && (
             <div className="space-y-2">
               <input
-                placeholder="Введите имя ученика…"
+                placeholder={t.namePlaceholder}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 autoFocus
@@ -389,7 +464,7 @@ export default function PaymentQuickPage() {
                   {foundStudents?.map((student) => (
                     <StudentRow key={student.id} student={student} onSelect={() => selectStudent(student)} />
                   ))}
-                  {foundStudents?.length === 0 && <li className="px-4 py-3 text-slate-500">Никого не найдено</li>}
+                  {foundStudents?.length === 0 && <li className="px-4 py-3 text-slate-500">{t.nobody}</li>}
                 </ul>
               )}
             </div>
@@ -402,7 +477,7 @@ export default function PaymentQuickPage() {
                 onChange={(e) => setGroupId(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2"
               >
-                <option value="">Выберите группу</option>
+                <option value="">{t.chooseGroup}</option>
                 {groups?.map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.name}
@@ -414,7 +489,7 @@ export default function PaymentQuickPage() {
                   {groupStudents?.map((student) => (
                     <StudentRow key={student.id} student={student} onSelect={() => selectStudent(student)} />
                   ))}
-                  {groupStudents?.length === 0 && <li className="px-4 py-3 text-slate-500">В группе нет учеников</li>}
+                  {groupStudents?.length === 0 && <li className="px-4 py-3 text-slate-500">{t.noStudents}</li>}
                 </ul>
               )}
             </div>

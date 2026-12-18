@@ -9,10 +9,54 @@ import { getRooms } from "../../api/rooms";
 import { getTenantSettings } from "../../api/tenantSettings";
 import { useAuthStore } from "../../store/auth.store";
 import { useBasePath } from "../../hooks/useBasePath";
+import { localeOf, useLang, useT } from "../../i18n";
 
-const DAY_LABELS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
-const MODE_LABELS: Record<ScheduleMode, string> = { teacher: "Преподаватель", student: "Ученик", room: "Зал" };
-const VIEW_LABELS: Record<ScheduleView, string> = { day: "День", week: "Неделя", month: "Месяц" };
+const ru = {
+  dayLabels: ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"],
+  modeLabels: { teacher: "Преподаватель", student: "Ученик", room: "Зал" } as Record<ScheduleMode, string>,
+  viewLabels: { day: "День", week: "Неделя", month: "Месяц" } as Record<ScheduleView, string>,
+  noLessons: "Занятий нет",
+  open: "Открыть →",
+  groupTitle: (name: string) => `Группа «${name}»`,
+  individualShort: (subject: string) => `Инд. · ${subject}`,
+  individual: "Индивидуальное",
+  teacherLine: (name: string) => `Преподаватель: ${name}`,
+  studentsLine: (names: string) => `Ученики: ${names}`,
+  roomLine: (name: string) => `Зал: ${name}`,
+  title: "Расписание",
+  chooseTeacher: "Выберите преподавателя",
+  chooseRoom: "Выберите зал",
+  findStudentPlaceholder: "Найти ученика по имени…",
+  prev: "← Пред.",
+  next: "След. →",
+  hintTeacher: "Выберите преподавателя, чтобы увидеть расписание.",
+  hintRoom: "Выберите зал, чтобы увидеть расписание.",
+  hintStudent: "Найдите ученика, чтобы увидеть расписание.",
+  loading: "Загрузка…",
+};
+const ro: typeof ru = {
+  dayLabels: ["Lun", "Mar", "Mie", "Joi", "Vin", "Sâm", "Dum"],
+  modeLabels: { teacher: "Profesor", student: "Elev", room: "Sală" } as Record<ScheduleMode, string>,
+  viewLabels: { day: "Zi", week: "Săptămână", month: "Lună" } as Record<ScheduleView, string>,
+  noLessons: "Fără lecții",
+  open: "Deschide →",
+  groupTitle: (name: string) => `Grupa „${name}”`,
+  individualShort: (subject: string) => `Ind. · ${subject}`,
+  individual: "Individuală",
+  teacherLine: (name: string) => `Profesor: ${name}`,
+  studentsLine: (names: string) => `Elevi: ${names}`,
+  roomLine: (name: string) => `Sală: ${name}`,
+  title: "Orar",
+  chooseTeacher: "Alegeți profesorul",
+  chooseRoom: "Alegeți sala",
+  findStudentPlaceholder: "Căutați elevul după nume…",
+  prev: "← Ant.",
+  next: "Urm. →",
+  hintTeacher: "Alegeți un profesor pentru a vedea orarul.",
+  hintRoom: "Alegeți o sală pentru a vedea orarul.",
+  hintStudent: "Căutați un elev pentru a vedea orarul.",
+  loading: "Se încarcă…",
+};
 const DEFAULT_HOUR_START = 8;
 const DEFAULT_HOUR_END = 21;
 const HOUR_PX = 56;
@@ -40,8 +84,8 @@ function shiftDate(dateStr: string, view: ScheduleView, direction: 1 | -1): stri
   return toDateStr(d);
 }
 
-function formatDayDate(dateStr: string): string {
-  return parseLocalDate(dateStr).toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
+function formatDayDate(dateStr: string, locale: string): string {
+  return parseLocalDate(dateStr).toLocaleDateString(locale, { day: "numeric", month: "short" });
 }
 
 function addDays(dateStr: string, days: number): string {
@@ -77,6 +121,7 @@ function TimeGrid({
   hourEnd: number;
   items: GridItem[];
 }) {
+  const t = useT({ ru, ro });
   const hours = Array.from({ length: hourEnd - hourStart + 1 }, (_, i) => hourStart + i);
   const gridHeight = (hourEnd - hourStart) * HOUR_PX;
 
@@ -112,7 +157,7 @@ function TimeGrid({
                   />
                 ))}
                 {dayItems.length === 0 && (
-                  <p className="absolute inset-x-0 top-4 text-center text-xs text-slate-300">Занятий нет</p>
+                  <p className="absolute inset-x-0 top-4 text-center text-xs text-slate-300">{t.noLessons}</p>
                 )}
                 {dayItems.map((item) => (
                   <div
@@ -134,7 +179,7 @@ function TimeGrid({
                       {item.tooltipLines.map((line) => (
                         <p key={line}>{line}</p>
                       ))}
-                      {item.onClick && <p className="mt-1 font-medium text-[var(--brand-primary)]">Открыть →</p>}
+                      {item.onClick && <p className="mt-1 font-medium text-[var(--brand-primary)]">{t.open}</p>}
                     </div>
                   </div>
                 ))}
@@ -152,6 +197,7 @@ function buildItems(
   individualLessons: IndividualLessonDto[],
   lessonColor: string,
   onLessonClick: (lesson: IndividualLessonDto) => void,
+  t: typeof ru,
 ): GridItem[] {
   const groupItems: GridItem[] = groupOccurrences.map((g) => ({
     key: `g-${g.groupId}-${g.date}-${g.startTime}`,
@@ -159,7 +205,7 @@ function buildItems(
     startMinutes: timeStrToMinutes(g.startTime),
     endMinutes: timeStrToMinutes(g.endTime),
     color: g.groupColor,
-    title: `Группа «${g.groupName}»`,
+    title: t.groupTitle(g.groupName),
     tooltipLines: [`${g.startTime}–${g.endTime}`, g.roomName ?? ""].filter(Boolean),
   }));
 
@@ -172,11 +218,11 @@ function buildItems(
       startMinutes,
       endMinutes: startMinutes + l.durationMinutes,
       color: lessonColor,
-      title: l.subject ? `Инд. · ${l.subject}` : "Индивидуальное",
+      title: l.subject ? t.individualShort(l.subject) : t.individual,
       tooltipLines: [
-        `Преподаватель: ${l.teacherName}`,
-        `Ученики: ${l.participants.map((p) => p.studentName).join(", ")}`,
-        l.roomName ? `Зал: ${l.roomName}` : "",
+        t.teacherLine(l.teacherName),
+        t.studentsLine(l.participants.map((p) => p.studentName).join(", ")),
+        l.roomName ? t.roomLine(l.roomName) : "",
       ].filter(Boolean),
       onClick: () => onLessonClick(l),
     };
@@ -186,6 +232,8 @@ function buildItems(
 }
 
 export default function SchedulePage() {
+  const t = useT({ ru, ro });
+  const locale = localeOf(useLang());
   const isAdmin = useAuthStore((s) => s.user?.role) === Role.SUPER_ADMIN;
   const currentUserId = useAuthStore((s) => s.user?.id);
   const navigate = useNavigate();
@@ -231,7 +279,7 @@ export default function SchedulePage() {
     data && view !== "month"
       ? Array.from({ length: view === "day" ? 1 : 7 }, (_, i) => addDays(data.rangeStart, i)).map((d) => ({
           date: d,
-          label: `${DAY_LABELS[(parseLocalDate(d).getDay() + 6) % 7]}, ${formatDayDate(d)}`,
+          label: `${t.dayLabels[(parseLocalDate(d).getDay() + 6) % 7]}, ${formatDayDate(d, locale)}`,
         }))
       : [];
 
@@ -246,11 +294,11 @@ export default function SchedulePage() {
         })()
       : [];
 
-  const items = data ? buildItems(data.groupOccurrences, data.individualLessons, lessonColor, goToLesson) : [];
+  const items = data ? buildItems(data.groupOccurrences, data.individualLessons, lessonColor, goToLesson, t) : [];
 
   return (
     <div className="space-y-4">
-      <h2 className="text-lg font-semibold text-slate-900">Расписание</h2>
+      <h2 className="text-lg font-semibold text-slate-900">{t.title}</h2>
 
       <div className="flex flex-nowrap gap-2 overflow-x-auto">
         {(["teacher", "student", "room"] as ScheduleMode[]).map((m) => (
@@ -261,7 +309,7 @@ export default function SchedulePage() {
               mode === m ? "bg-[var(--brand-primary)] text-white" : "border border-slate-300 text-slate-600"
             }`}
           >
-            {MODE_LABELS[m]}
+            {t.modeLabels[m]}
           </button>
         ))}
       </div>
@@ -275,7 +323,7 @@ export default function SchedulePage() {
               view === v ? "bg-[var(--brand-primary)] text-white" : "border border-slate-300 text-slate-600"
             }`}
           >
-            {VIEW_LABELS[v]}
+            {t.viewLabels[v]}
           </button>
         ))}
       </div>
@@ -286,7 +334,7 @@ export default function SchedulePage() {
           onChange={(e) => setTeacherId(e.target.value)}
           className="w-full rounded-lg border border-slate-300 px-3 py-2 lg:max-w-sm"
         >
-          <option value="">Выберите преподавателя</option>
+          <option value="">{t.chooseTeacher}</option>
           {teachers.map((t) => (
             <option key={t.id} value={t.id}>
               {t.fullName}
@@ -301,7 +349,7 @@ export default function SchedulePage() {
           onChange={(e) => setRoomId(e.target.value)}
           className="w-full rounded-lg border border-slate-300 px-3 py-2 lg:max-w-sm"
         >
-          <option value="">Выберите зал</option>
+          <option value="">{t.chooseRoom}</option>
           {rooms?.map((r) => (
             <option key={r.id} value={r.id}>
               {r.name}
@@ -328,7 +376,7 @@ export default function SchedulePage() {
           ) : (
             <>
               <input
-                placeholder="Найти ученика по имени…"
+                placeholder={t.findStudentPlaceholder}
                 value={studentQuery}
                 onChange={(e) => setStudentQuery(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2"
@@ -361,29 +409,29 @@ export default function SchedulePage() {
           onClick={() => setDate((d) => shiftDate(d, view, -1))}
           className="shrink-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-600"
         >
-          ← Пред.
+          {t.prev}
         </button>
         {data && (
           <span className="truncate text-sm text-slate-500">
-            {view === "day" ? formatDayDate(data.rangeStart) : `${formatDayDate(data.rangeStart)} – ${formatDayDate(addDays(data.rangeEnd, -1))}`}
+            {view === "day" ? formatDayDate(data.rangeStart, locale) : `${formatDayDate(data.rangeStart, locale)} – ${formatDayDate(addDays(data.rangeEnd, -1), locale)}`}
           </span>
         )}
         <button
           onClick={() => setDate((d) => shiftDate(d, view, 1))}
           className="shrink-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-600"
         >
-          След. →
+          {t.next}
         </button>
       </div>
 
       {!enabled && (
         <p className="text-slate-500">
-          {mode === "teacher" && "Выберите преподавателя, чтобы увидеть расписание."}
-          {mode === "room" && "Выберите зал, чтобы увидеть расписание."}
-          {mode === "student" && "Найдите ученика, чтобы увидеть расписание."}
+          {mode === "teacher" && t.hintTeacher}
+          {mode === "room" && t.hintRoom}
+          {mode === "student" && t.hintStudent}
         </p>
       )}
-      {isLoading && <p className="text-slate-500">Загрузка…</p>}
+      {isLoading && <p className="text-slate-500">{t.loading}</p>}
 
       {data && view !== "month" && <TimeGrid days={days} hourStart={hourStart} hourEnd={hourEnd} items={items} />}
 
@@ -393,7 +441,7 @@ export default function SchedulePage() {
             const dayItems = items.filter((it) => it.date === d);
             return (
               <div key={d} className="min-h-[76px] rounded-lg border border-slate-200 bg-white p-2">
-                <p className="text-xs font-semibold text-slate-500">{formatDayDate(d)}</p>
+                <p className="text-xs font-semibold text-slate-500">{formatDayDate(d, locale)}</p>
                 {dayItems.length === 0 ? (
                   <p className="mt-1 text-xs text-slate-300">—</p>
                 ) : (

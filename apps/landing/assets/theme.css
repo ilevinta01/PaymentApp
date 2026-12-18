@@ -1,0 +1,76 @@
+/* paymall: первый экран строгий (синий, золото, шрифт с засечками), дальше цветные блоки с обводкой.
+   Цвета взяты из логотипа: тёмно-синий, зелёный, золотая монета. */
+:root{
+  --navy:#0a2f5c; --blue:#1d5a9e; --green:#3d9a58; --green-d:#2f8049; --green-soft:#e1f2e6; --gold:#f2b84b; --gold-soft:#fdeec6;
+  --bg:#fff; --ink:#0a2340; --muted:#44566c; --line:#d6dde6; --alt:#fdeec6; --card:#fff;
+  --brand:var(--green-d); --brand-d:#256a3a; --on-brand:#fff; --accent:var(--gold); --accent-ink:var(--green-d);
+  --hero-bg:radial-gradient(760px 460px at 82% 18%,#4a90d0 0,transparent 62%),linear-gradient(135deg,#2268ad 0,#1a5497 55%,#154882 100%);
+  --hero-ink:#fff; --hero-muted:#dbe8f6; --hero-btn:var(--gold); --hero-btn-ink:var(--navy);
+  --header-bg:#fff; --header-ink:var(--navy); --header-ink-hi:var(--green-d); --header-line:var(--navy);
+  --dark:var(--navy); --dark-ink:#b9c9dc; --cta-bg:var(--green-d);
+  --font-head:Georgia,"Times New Roman","Noto Serif",serif;
+  --head-weight:700; --head-track:-.01em; --rot-style:italic;
+  --r:18px; --btn-r:12px; --card-border:3px solid var(--navy); --card-shadow:6px 6px 0 var(--navy);
+  --btn-shadow:4px 4px 0 var(--navy);
+  --ico-bg:var(--green-d); --ico-ink:#fff; --tick:var(--green);
+  --pill-bg:#fff; --pill-ink:var(--navy); --pill-border:3px solid var(--navy); --pill-r:14px; --pill-shadow:4px 4px 0 var(--navy);
+  --stat-ink:var(--navy); --stats-bg:#fff;
+  --phone-frame:var(--navy);
+}
+.header{border-bottom:3px solid var(--navy)}
+.header .btn{border:3px solid var(--navy);box-shadow:none}
+.header .btn:hover{background:var(--green)}
+.logo img{border-radius:0;height:40px;width:auto}
+.lang{border-width:2px;font-weight:700}
+
+/* первый экран */
+.eyebrow{text-transform:uppercase;letter-spacing:.16em;font-size:12px;color:var(--gold)}
+.hero .btn:not(.btn-ghost){border:3px solid var(--navy);box-shadow:var(--btn-shadow)}
+.hero .btn:not(.btn-ghost):hover{background:#ffc65e;transform:translate(-1px,-1px);box-shadow:6px 6px 0 var(--navy)}
+.hero .btn-ghost{border:3px solid #fff;color:#fff!important}
+.hero .ticks li::before{background:var(--gold);color:var(--navy)}
+.pills li svg{color:var(--green-d)}
+.phone{box-shadow:0 30px 60px -20px rgba(6,24,52,.55)}
+
+/* круги на фоне двигаются при прокрутке */
+.shapes span{border:2px solid rgba(255,255,255,.16);border-radius:50%}
+.shapes span:nth-child(1){width:520px;height:520px;right:-120px;top:-60px;border-color:rgba(242,184,75,.45)}
+.shapes span:nth-child(2){width:820px;height:820px;right:-270px;top:-210px}
+.shapes span:nth-child(3){width:300px;height:300px;left:-100px;bottom:-120px}
+
+/* цифры */
+.stats{border-bottom:3px solid var(--navy)}
+.stat b{color:var(--navy)}
+.stat>span{text-transform:uppercase;letter-spacing:.1em;font-size:12px;font-weight:600}
+.stat:nth-child(odd) b{color:var(--green-d)}
+
+/* цветные блоки */
+#features{background:var(--gold-soft);border-bottom:3px solid var(--navy)}
+#how{background:var(--green-soft);border-top:3px solid var(--navy);border-bottom:3px solid var(--navy)}
+#forwhom{background:var(--gold-soft);border-top:3px solid var(--navy);border-bottom:3px solid var(--navy)}
+.num{background:var(--gold);color:var(--navy);border:3px solid var(--navy);font-family:var(--font-head)}
+.chips li{border:3px solid var(--navy);box-shadow:3px 3px 0 var(--navy);font-weight:700;background:#fff}
+.note-line{border-left:4px solid var(--green)}
+.split .phone{box-shadow:10px 10px 0 var(--navy)}
+.faq{border-bottom:2px solid var(--navy)}
+.faq summary::after{color:var(--green-d);font-weight:700}
+
+/* заявка */
+.cta-section{border-top:3px solid var(--navy)}
+.cta-section h2,.cta-section .lead{color:#fff}
+.cta-section .btn{background:var(--gold);color:var(--navy);border:3px solid var(--navy);box-shadow:var(--btn-shadow)}
+.cta-section .btn:hover{background:#ffc65e}
+.form input:not([type=checkbox]),.form textarea{border:2px solid var(--navy)}
+.form input:focus,.form textarea:focus{outline:3px solid var(--gold);border-color:var(--navy)}
+.form-status.ok{color:var(--green-d)}
+
+/* подвал */
+.footer .logo{background:#fff;padding:8px 12px;border-radius:10px}
+.footer .logo img{height:32px}
+.footer .small{color:var(--dark-ink)}
+.header .btn{white-space:nowrap}
+@media (max-width:560px){.header .btn{padding:8px 10px;font-size:13px}.logo img{height:34px}}
+
+/* акценты в заголовках */
+.card h3{font-size:20px}
+.card-problem h3,#security .card h3{color:var(--green-d)}

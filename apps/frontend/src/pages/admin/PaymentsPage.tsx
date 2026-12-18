@@ -5,10 +5,26 @@ import { getStudents } from "../../api/students";
 import { createPayment, getPayments, updatePayment } from "../../api/payments";
 import { getTenantSettings } from "../../api/tenantSettings";
 import { getLastMonths } from "../../utils/months";
+import { useT, useLang } from "../../i18n";
+import { common } from "../../i18n/common";
 
-const METHOD_LABEL: Record<PaymentMethod, string> = {
-  [PaymentMethod.CASH]: "Наличные",
-  [PaymentMethod.CARD]: "Карта",
+const ru = {
+  reasonPlaceholder: "Причина изменения (обязательно)",
+  saveError: "Не удалось сохранить изменение.",
+  title: "Оплаты",
+  studentOption: "Ученик…",
+  recordPayment: "Записать оплату",
+  createError: "Не удалось записать оплату. Проверьте данные.",
+  none: "Оплат за этот месяц пока нет",
+};
+const ro: typeof ru = {
+  reasonPlaceholder: "Motivul modificării (obligatoriu)",
+  saveError: "Nu s-a putut salva modificarea.",
+  title: "Plăți",
+  studentOption: "Elev…",
+  recordPayment: "Înregistrează plata",
+  createError: "Nu s-a putut înregistra plata. Verificați datele.",
+  none: "Încă nu există plăți pentru această lună",
 };
 
 function EditablePaymentRow({
@@ -20,6 +36,12 @@ function EditablePaymentRow({
   isCardEnabled: boolean;
   onUpdated: () => void;
 }) {
+  const t = useT({ ru, ro });
+  const c = useT(common);
+  const methodLabel: Record<PaymentMethod, string> = {
+    [PaymentMethod.CASH]: c.cash,
+    [PaymentMethod.CARD]: c.card,
+  };
   const [editing, setEditing] = useState(false);
   const [amount, setAmount] = useState(payment.amount);
   const [method, setMethod] = useState<PaymentMethod>(payment.paymentMethod);
@@ -40,10 +62,10 @@ function EditablePaymentRow({
         <span className="text-slate-800">{payment.student?.fullName}</span>
         <div className="flex items-center gap-3">
           <span className="text-slate-500">
-            {payment.amount} · {METHOD_LABEL[payment.paymentMethod]}
+            {payment.amount} · {methodLabel[payment.paymentMethod]}
           </span>
           <button onClick={() => setEditing(true)} className="text-sm text-[var(--brand-primary)] font-medium">
-            Изменить
+            {c.edit}
           </button>
         </div>
       </li>
@@ -68,13 +90,13 @@ function EditablePaymentRow({
             onChange={(e) => setMethod(e.target.value as PaymentMethod)}
             className="rounded-lg border border-slate-300 px-3 py-2"
           >
-            <option value={PaymentMethod.CASH}>Наличные</option>
-            <option value={PaymentMethod.CARD}>Карта</option>
+            <option value={PaymentMethod.CASH}>{c.cash}</option>
+            <option value={PaymentMethod.CARD}>{c.card}</option>
           </select>
         )}
       </div>
       <input
-        placeholder="Причина изменения (обязательно)"
+        placeholder={t.reasonPlaceholder}
         value={reason}
         onChange={(e) => setReason(e.target.value)}
         className="w-full rounded-lg border border-slate-300 px-3 py-2"
@@ -85,23 +107,26 @@ function EditablePaymentRow({
           disabled={mutation.isPending || reason.trim().length < 3}
           className="rounded-lg bg-[var(--brand-primary)] text-white px-3 py-1.5 text-sm font-medium disabled:opacity-60"
         >
-          Сохранить
+          {c.save}
         </button>
         <button
           onClick={() => setEditing(false)}
           className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-600"
         >
-          Отмена
+          {c.cancel}
         </button>
       </div>
-      {mutation.isError && <p className="text-sm text-red-600">Не удалось сохранить изменение.</p>}
+      {mutation.isError && <p className="text-sm text-red-600">{t.saveError}</p>}
     </li>
   );
 }
 
 export default function PaymentsPage() {
+  const t = useT({ ru, ro });
+  const c = useT(common);
+  const lang = useLang();
   const queryClient = useQueryClient();
-  const months = getLastMonths(6);
+  const months = getLastMonths(6, lang);
   const [periodMonth, setPeriodMonth] = useState(months[0].value);
   const { data: students } = useQuery({ queryKey: ["students"], queryFn: () => getStudents() });
   const { data: payments } = useQuery({
@@ -129,7 +154,7 @@ export default function PaymentsPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-slate-900">Оплаты</h2>
+        <h2 className="text-lg font-semibold text-slate-900">{t.title}</h2>
         <select
           value={periodMonth}
           onChange={(e) => setPeriodMonth(e.target.value)}
@@ -155,7 +180,7 @@ export default function PaymentsPage() {
           required
           className="min-w-[200px] flex-1 rounded-lg border border-slate-300 px-3 py-2"
         >
-          <option value="">Ученик…</option>
+          <option value="">{t.studentOption}</option>
           {students?.map((student) => (
             <option key={student.id} value={student.id}>
               {student.fullName}
@@ -163,7 +188,7 @@ export default function PaymentsPage() {
           ))}
         </select>
         <input
-          placeholder="Сумма"
+          placeholder={c.amount}
           type="number"
           min={0.01}
           step="0.01"
@@ -178,19 +203,19 @@ export default function PaymentsPage() {
             onChange={(e) => setMethod(e.target.value as PaymentMethod)}
             className="rounded-lg border border-slate-300 px-3 py-2"
           >
-            <option value={PaymentMethod.CASH}>Наличные</option>
-            <option value={PaymentMethod.CARD}>Карта</option>
+            <option value={PaymentMethod.CASH}>{c.cash}</option>
+            <option value={PaymentMethod.CARD}>{c.card}</option>
           </select>
         )}
         <button
           disabled={createMutation.isPending}
           className="rounded-lg bg-[var(--brand-primary)] text-white px-4 py-2 font-medium disabled:opacity-60"
         >
-          {createMutation.isPending ? "Сохраняем…" : "Записать оплату"}
+          {createMutation.isPending ? c.saving : t.recordPayment}
         </button>
       </form>
       {createMutation.isError && (
-        <p className="text-sm text-red-600">Не удалось записать оплату. Проверьте данные.</p>
+        <p className="text-sm text-red-600">{t.createError}</p>
       )}
       <ul className="divide-y divide-slate-200 bg-white border border-slate-200 rounded-lg">
         {payments?.map((payment) => (
@@ -201,7 +226,7 @@ export default function PaymentsPage() {
             onUpdated={invalidatePayments}
           />
         ))}
-        {payments?.length === 0 && <li className="px-4 py-3 text-slate-500">Оплат за этот месяц пока нет</li>}
+        {payments?.length === 0 && <li className="px-4 py-3 text-slate-500">{t.none}</li>}
       </ul>
     </div>
   );
