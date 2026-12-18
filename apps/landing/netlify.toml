@@ -1,0 +1,8 @@
+# Настройки отдельного сайта Netlify для лендинга (Base directory = apps/landing).
+# Корневой netlify.toml относится к самому приложению и этого сайта не касается.
+[build]
+  command = "node build.mjs"
+  publish = "dist"
+
+  [build.environment]
+    LANDING_DOMAIN = "paymall.md"
