@@ -1,8 +1,11 @@
 // Кто отвечает за данные из формы заявки. Подставляется в страницу конфиденциальности.
-// Задаётся переменными LANDING_OPERATOR и LANDING_EMAIL (в netlify.toml или в настройках сайта).
-// Пока оба значения не заданы, страница и ссылки на неё не создаются — на сайте не должно быть заглушек.
+// Значения берутся из переменных окружения (см. netlify.toml). Пока имя и e-mail не заданы,
+// страница и ссылки на неё не создаются — на сайте не должно быть заглушек.
 export const legal = {
-  operator: process.env.LANDING_OPERATOR || "",
+  operator: {
+    ru: process.env.LANDING_OPERATOR_RU || process.env.LANDING_OPERATOR || "",
+    ro: process.env.LANDING_OPERATOR_RO || process.env.LANDING_OPERATOR || "",
+  },
   email: process.env.LANDING_EMAIL || "",
 };
-export const legalReady = Boolean(legal.operator && legal.email);
+export const legalReady = Boolean(legal.operator.ru && legal.operator.ro && legal.email);

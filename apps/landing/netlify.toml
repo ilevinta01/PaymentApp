@@ -6,3 +6,7 @@
 
   [build.environment]
     LANDING_DOMAIN = "paymall.md"
+    # Кто указан на странице конфиденциальности (это публичные данные сайта).
+    LANDING_OPERATOR_RU = "Ирина Левинца"
+    LANDING_OPERATOR_RO = "Irina Levinta"
+    LANDING_EMAIL = "irinalevinta@gmail.com"

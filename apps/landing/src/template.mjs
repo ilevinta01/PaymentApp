@@ -239,7 +239,7 @@ export function render(lang, domain) {
 `;
 }
 
-const fill = (s) => s.replace(/\{operator\}/g, legal.operator).replace(/\{email\}/g, legal.email);
+const fill = (s, lang) => s.replace(/\{operator\}/g, legal.operator[lang]).replace(/\{email\}/g, legal.email);
 
 export function renderPrivacy(lang, domain) {
   const t = lang === "ro" ? ro : ru;
@@ -275,7 +275,7 @@ export function renderPrivacy(lang, domain) {
     <p><a href="${t.path}">${esc(p.back)}</a></p>
     <h1>${esc(p.h1)}</h1>
     <p class="small">${esc(p.updated)}</p>
-    ${p.sections.map(([h, paras]) => `<h2>${esc(h)}</h2>${paras.map((x) => `<p>${esc(fill(x))}</p>`).join("")}`).join("")}
+    ${p.sections.map(([h, paras]) => `<h2>${esc(h)}</h2>${paras.map((x) => `<p>${esc(fill(x, lang))}</p>`).join("")}`).join("")}
   </article>
 </main>
 <footer class="footer">
