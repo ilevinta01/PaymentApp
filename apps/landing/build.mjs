@@ -3,7 +3,8 @@
 import { mkdirSync, writeFileSync, cpSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { render } from "./src/template.mjs";
+import { render, renderPrivacy } from "./src/template.mjs";
+import { legalReady } from "./src/legal.mjs";
 
 export const root = dirname(fileURLToPath(import.meta.url));
 const domain = process.env.LANDING_DOMAIN || "example.md";
@@ -16,9 +17,16 @@ export function pages() {
   return {
     "/index.html": render("ru", domain),
     "/ro/index.html": render("ro", domain),
+    // Страницы конфиденциальности появляются только когда заданы оператор и e-mail (src/legal.mjs).
+    ...(legalReady
+      ? {
+          "/privacy/index.html": renderPrivacy("ru", domain),
+          "/ro/confidentialitate/index.html": renderPrivacy("ro", domain),
+        }
+      : {}),
     "/sitemap.xml":
       `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">` +
-      ["/", "/ro/"].map((p) => `<url><loc>${base}${p}</loc><lastmod>${today}</lastmod>${alt}</url>`).join("") +
+      ["/", "/ro/", ...(legalReady ? ["/privacy/", "/ro/confidentialitate/"] : [])].map((p) => `<url><loc>${base}${p}</loc><lastmod>${today}</lastmod>${alt}</url>`).join("") +
       `</urlset>\n`,
     "/robots.txt": `User-agent: *\nAllow: /\n\nSitemap: ${base}/sitemap.xml\n`,
   };

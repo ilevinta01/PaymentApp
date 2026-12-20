@@ -1,4 +1,6 @@
 import { ru, ro } from "./content.mjs";
+import { legal, legalReady } from "./legal.mjs";
+import { privacy } from "./privacy.mjs";
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -37,7 +39,7 @@ const phoneDebtors = (m) => `
 
 const phoneTelegram = (m) => `
 <div class="phone phone-tg" role="img" aria-label="Telegram">
-  <div class="tg-top"><i>Р</i><div><b>${esc(m.tgName)}</b><small>${esc(m.tgBot)}</small></div></div>
+  <div class="tg-top"><i>${esc(m.tgInitial)}</i><div><b>${esc(m.tgName)}</b><small>${esc(m.tgBot)}</small></div></div>
   <div class="tg-body">
     <div class="bubble"><b>${esc(m.tgMsg[0])}</b>${m.tgMsg.slice(1).map((l) => `<div>${esc(l)}</div>`).join("")}</div>
     <div class="bubble"><b>${esc(m.tgMsg2[0])}</b>${m.tgMsg2.slice(1).map((l) => `<div>${esc(l)}</div>`).join("")}</div>
@@ -218,7 +220,7 @@ export function render(lang, domain) {
       <label class="check"><input type="checkbox" name="consent" value="yes" required><span>${esc(t.form.consent)}</span></label>
       <button class="btn" type="submit">${esc(t.form.submit)}</button>
       <p class="form-status" role="status" aria-live="polite"></p>
-      <p class="small">${esc(t.form.note)}</p>
+      <p class="small">${esc(t.form.note)}${legalReady ? ` <a href="${privacy[t.lang].path}">${esc(privacy[t.lang].link)}</a>` : ""}</p>
     </form>
   </div>
 </section>
@@ -228,10 +230,61 @@ export function render(lang, domain) {
   <div class="wrap footer-in">
     <a class="logo" href="${t.path}"><img src="/assets/logo.png" alt="${BRAND}" width="96" height="35"></a>
     <p>${esc(t.footer)}</p>
-    <p class="small">© ${new Date().getFullYear()} ${BRAND}</p>
+    <p class="small">© ${new Date().getFullYear()} ${BRAND}${legalReady ? ` · <a href="${privacy[t.lang].path}">${esc(privacy[t.lang].link)}</a>` : ""}</p>
   </div>
 </footer>
 <script src="/assets/main.js" defer></script>
+</body>
+</html>
+`;
+}
+
+const fill = (s) => s.replace(/\{operator\}/g, legal.operator).replace(/\{email\}/g, legal.email);
+
+export function renderPrivacy(lang, domain) {
+  const t = lang === "ro" ? ro : ru;
+  const p = privacy[lang];
+  const base = `https://${domain}`;
+  const url = base + p.path;
+  return `<!doctype html>
+<html lang="${lang}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(p.title)}</title>
+<meta name="description" content="${esc(p.description)}">
+<link rel="canonical" href="${url}">
+<link rel="alternate" hreflang="ru" href="${base}${privacy.ru.path}">
+<link rel="alternate" hreflang="ro" href="${base}${privacy.ro.path}">
+<meta name="theme-color" content="#1d5a9e">
+<link rel="icon" href="/assets/icon-192.png">
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="stylesheet" href="/assets/theme.css">
+</head>
+<body>
+<header class="header">
+  <div class="wrap header-in">
+    <a class="logo" href="${t.path}"><img src="/assets/logo.png" alt="${BRAND}" width="110" height="40"></a>
+    <div class="header-right">
+      <a class="lang" href="${privacy[lang === "ro" ? "ru" : "ro"].path}" hreflang="${lang === "ro" ? "ru" : "ro"}">${lang === "ro" ? "RU" : "RO"}</a>
+    </div>
+  </div>
+</header>
+<main id="main" class="section">
+  <article class="wrap narrow legal">
+    <p><a href="${t.path}">${esc(p.back)}</a></p>
+    <h1>${esc(p.h1)}</h1>
+    <p class="small">${esc(p.updated)}</p>
+    ${p.sections.map(([h, paras]) => `<h2>${esc(h)}</h2>${paras.map((x) => `<p>${esc(fill(x))}</p>`).join("")}`).join("")}
+  </article>
+</main>
+<footer class="footer">
+  <div class="wrap footer-in">
+    <a class="logo" href="${t.path}"><img src="/assets/logo.png" alt="${BRAND}" width="96" height="35"></a>
+    <p>${esc(t.footer)}</p>
+    <p class="small">© ${new Date().getFullYear()} ${BRAND}</p>
+  </div>
+</footer>
 </body>
 </html>
 `;

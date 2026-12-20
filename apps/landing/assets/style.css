@@ -199,3 +199,11 @@ h3{font-size:18px;margin:0 0 6px;line-height:1.3}
   .phones,.pills li{animation:none}
   .js .reveal,.js .bubble{opacity:1;transform:none;transition:none}
 }
+
+/* Страница конфиденциальности */
+.legal{padding-top:8px;padding-bottom:24px}
+.legal h1{margin:12px 0 4px;min-height:0}
+.legal h2{font-size:20px;margin:28px 0 8px}
+.legal p{line-height:1.6;margin:0 0 10px}
+.footer .small a{color:inherit;text-decoration:underline}
+.form .small a{text-decoration:underline}

@@ -129,6 +129,7 @@ export const ru = {
     debtors: "Должники",
     month: "Декабрь 2026",
     total: "Должников: 3",
+    tgInitial: "Р",
     tgName: "Детский центр «Радуга»",
     tgBot: "бот",
     tgMsg: ["Оплата получена", "Ученик: Иванова Анна", "Сумма: 800", "Способ: Наличные", "Месяц: 2026-12"],
@@ -204,7 +205,7 @@ export const ro = {
       "Fiecare centru are propriul bot, cu numele centrului dumneavoastră.",
       "Același bot anunță lecțiile individuale programate, mutate sau anulate.",
     ],
-    caption: "Așa arată mesajele în Telegramul părintelui (momentan în limba rusă)",
+    caption: "Așa arată mesajele în Telegramul părintelui",
   },
   how: {
     h2: "Cum începeți",
@@ -255,8 +256,7 @@ export const ro = {
     note: "Datele din formular sunt folosite doar pentru a vă contacta.",
   },
   footer: "Evidența plăților pentru centre de copii și studiouri din Moldova.",
-  // Макеты — точная копия румынского интерфейса. Сообщения Telegram-бота пока приходят
-  // с сервера на русском, поэтому их оставляем русскими (см. подпись под ними).
+  // Макеты повторяют румынский интерфейс и румынские сообщения бота (язык бота задаётся в настройках центра).
   mock: {
     ...ru.mock,
     home: "Panoul proprietarului",
@@ -267,5 +267,10 @@ export const ro = {
     debtors: "Restanțieri",
     month: "Decembrie 2026",
     total: "Restanțieri: 3",
+    tgInitial: "C",
+    tgName: "Centrul pentru copii «Curcubeul»",
+    tgBot: "bot",
+    tgMsg: ["Plată primită", "Elev: Popescu Ana", "Suma: 800", "Metodă: Numerar", "Luna: 2026-12"],
+    tgMsg2: ["A fost programată o lecție individuală", "Elev: Popescu Ana", "Data și ora: 18.12.2026, 16:00", "Durata: 45 min"],
   },
 };
